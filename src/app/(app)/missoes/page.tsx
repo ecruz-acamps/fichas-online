@@ -1,0 +1,91 @@
+import { exigirAdmin } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { linkFicha } from "@/lib/link";
+import * as q from "@/lib/quadrante";
+import { textoFaixas } from "@/lib/regras";
+import { AbrirFecharFicha, ExcluirNumero, FaixaForm, LiberarMissao } from "./ControlesMissao";
+
+// Administrador: libera a missão do Quadrante aqui, abre e fecha a ficha online e cria as faixas de fichas por núcleo.
+export default async function Missoes() {
+  await exigirAdmin();
+  const [locais, doQuadrante, st] = await Promise.all([db.missao.findMany({ orderBy: { id: "desc" } }), q.missoes(), q.status()]);
+  const nucleos = st.ok ? st.dados.nucleos : [];
+  const ids = new Set(locais.map((m) => m.id));
+  const fichas = await db.ficha.findMany({ select: { missaoId: true, nucleo: true, numero: true, status: true }, orderBy: { numero: "asc" } });
+
+  return (
+    <div className="space-y-6">
+      <h1 className="page-title">Missões e faixas de fichas</h1>
+      {!doQuadrante.ok && <p className="card p-4 text-sm text-[var(--signal)]">Missões do Quadrante indisponíveis: {doQuadrante.erro}</p>}
+      {doQuadrante.ok && doQuadrante.dados.missoes.some((m) => !ids.has(m.id)) && (
+        <section className="card p-4">
+          <h2 className="mb-2 font-medium text-[var(--ink)]">Missões do Quadrante ainda não liberadas aqui</h2>
+          <ul className="space-y-2 text-sm">
+            {doQuadrante.dados.missoes
+              .filter((m) => !ids.has(m.id))
+              .map((m) => (
+                <li key={m.id} className="flex flex-wrap items-center gap-3">
+                  <span>{m.nome}</span>
+                  <LiberarMissao missaoId={m.id} rotulo="Liberar a ficha online desta missão" />
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
+
+      {await Promise.all(
+        locais.map(async (m) => {
+          const daMissao = fichas.filter((f) => f.missaoId === m.id);
+          const porNucleo = [...new Set(daMissao.map((f) => f.nucleo))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+          const link = await linkFicha(m.slug);
+          return (
+            <section key={m.id} className="card space-y-4 p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <h2 className="text-lg font-medium text-[var(--ink)]">{m.nome}</h2>
+                <div className="flex flex-wrap items-center gap-4 text-sm">
+                  <AbrirFecharFicha missaoId={m.id} aberta={m.fichaAberta} />
+                  <LiberarMissao missaoId={m.id} rotulo="Atualizar do Quadrante" />
+                </div>
+              </div>
+              <p className="text-sm">
+                Ficha pública: <span className="break-all font-mono text-xs">{link}</span>
+              </p>
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-[var(--ink-soft)]/70">
+                  <tr>
+                    <th className="py-1 pr-3">Núcleo</th>
+                    <th className="py-1 pr-3">Números</th>
+                    <th className="py-1 pr-3">Fichas</th>
+                    <th className="py-1 pr-3">Preenchidas</th>
+                    <th className="py-1 pr-3">Aprovadas</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {porNucleo.map((n) => {
+                    const f = daMissao.filter((x) => x.nucleo === n);
+                    return (
+                      <tr key={n}>
+                        <td className="py-1.5 pr-3">{n}</td>
+                        <td className="py-1.5 pr-3 font-mono text-xs">{textoFaixas(f.map((x) => x.numero))}</td>
+                        <td className="py-1.5 pr-3">{f.length}</td>
+                        <td className="py-1.5 pr-3">{f.filter((x) => x.status !== "DISPONIVEL").length}</td>
+                        <td className="py-1.5 pr-3">{f.filter((x) => x.status === "APROVADA").length}</td>
+                      </tr>
+                    );
+                  })}
+                  {porNucleo.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-2 text-[var(--ink-soft)]/70">Nenhuma faixa criada ainda.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+              <FaixaForm missaoId={m.id} nucleos={nucleos} proximo={(daMissao.at(-1)?.numero ?? 0) + 1} />
+              <ExcluirNumero missaoId={m.id} />
+            </section>
+          );
+        }),
+      )}
+    </div>
+  );
+}

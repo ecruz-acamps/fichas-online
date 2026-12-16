@@ -9,7 +9,9 @@ import { contaDaSessao, criarSessao, encerrarSessao, exigirAdmin, exigirNucleo }
 import { excedeuLimite, ipDoCliente, limparLimite } from "./rateLimit";
 import { registrar } from "./registro";
 import * as q from "./quadrante";
-import { caminhoFicha, caminhoNucleo, erroSenha, normalizarEmail, numeroFicha, senhaProvisoria, validarConta } from "./regras";
+import { caminhoFicha, caminhoNucleo, erroFaixa, erroSenha, normalizarEmail, numeroFicha, senhaProvisoria, textoFaixas, validarConta } from "./regras";
+import { cpfEmOutraFicha, gerarFaixa, liberarNumero, novaContraSenha } from "./fichas";
+import { formatarContraSenha } from "./fichaOnlineRegras";
 
 const texto = (fd: FormData, k: string) => String(fd.get(k) ?? "");
 export type Estado = { erro?: string; ok?: string; senha?: string; contraSenha?: string } | null;
@@ -141,23 +143,153 @@ export async function redefinirSenhaAction(id: number): Promise<Estado> {
   return { ok: `Nova senha provisória de ${conta.nome}:`, senha };
 }
 
-// ---------- ações nas fichas (pelo Quadrante) ----------
-export async function trocarContraSenhaAction(missaoId: number, nucleo: string, numero: number): Promise<Estado> {
+// ---------- ações do núcleo nas fichas ----------
+// a conta precisa acompanhar o núcleo da ficha (exigirNucleo); ficha de outro núcleo responde como inexistente
+async function fichaDoNucleo(missaoId: number, nucleo: string, numero: number) {
   const conta = await exigirNucleo(nucleo);
-  const r = await q.trocarContraSenha(conta, missaoId, nucleo, numero);
-  if (!r.ok) return { erro: r.erro };
-  await registrar(conta, "contra_senha", { missaoId, nucleo, numero });
-  revalidatePath(caminhoFicha(missaoId, nucleo, numero));
-  return { ok: `Nova contra-senha da ficha nº ${numeroFicha(numero)}. A anterior deixou de valer.`, contraSenha: r.dados.contraSenha };
+  const ficha = await db.ficha.findUnique({ where: { missaoId_numero: { missaoId: Number(missaoId) || 0, numero: Number(numero) || 0 } } });
+  if (!ficha || ficha.nucleo !== nucleo) return { erro: "Ficha não encontrada neste núcleo." } as const;
+  return { conta, ficha } as const;
 }
 
-export async function desistenciaAction(missaoId: number, nucleo: string, numero: number, motivo: string): Promise<Estado> {
-  const conta = await exigirNucleo(nucleo);
-  const m = String(motivo ?? "").trim();
-  if (m.length < 3) return { erro: "Escreva o motivo da desistência." };
-  const r = await q.desistencia(conta, missaoId, nucleo, numero, m.slice(0, 500));
-  if (!r.ok) return { erro: r.erro };
-  await registrar(conta, "desistencia", { missaoId, nucleo, numero, detalhe: m.slice(0, 500) });
+function revalidarNucleo(missaoId: number, nucleo: string, numero?: number) {
   revalidatePath(caminhoNucleo(missaoId, nucleo));
+  if (numero) revalidatePath(caminhoFicha(missaoId, nucleo, numero));
+}
+
+export async function trocarContraSenhaAction(missaoId: number, nucleo: string, numero: number): Promise<Estado> {
+  const r = await fichaDoNucleo(missaoId, nucleo, numero);
+  if ("erro" in r) return { erro: r.erro };
+  if (r.ficha.status === "APROVADA") return { erro: "Ficha já aprovada: a contra-senha não abre mais a ficha." };
+  const contraSenha = novaContraSenha();
+  await db.ficha.update({ where: { id: r.ficha.id }, data: { contraSenha } });
+  await registrar(r.conta, "contra_senha", { missaoId, nucleo, numero });
+  revalidarNucleo(missaoId, nucleo, numero);
+  return { ok: `Nova contra-senha da ficha nº ${numeroFicha(numero)}. A anterior deixou de valer.`, contraSenha: formatarContraSenha(contraSenha) };
+}
+
+// aprovada: sai do alcance do neocampista e entra na fila de envio ao Quadrante
+export async function aprovarAction(missaoId: number, nucleo: string, numero: number): Promise<Estado> {
+  const r = await fichaDoNucleo(missaoId, nucleo, numero);
+  if ("erro" in r) return { erro: r.erro };
+  if (r.ficha.status !== "ENVIADA") return { erro: "Só dá para aprovar uma ficha enviada e ainda não conferida." };
+  const outra = r.ficha.cpf ? await cpfEmOutraFicha(missaoId, numero, r.ficha.cpf) : null;
+  if (outra !== null) return { erro: `Este CPF também está na ficha nº ${numeroFicha(outra)}. Confira antes de aprovar.` };
+  await db.ficha.update({
+    where: { id: r.ficha.id },
+    data: { status: "APROVADA", aprovadaEm: new Date(), aprovadaPor: r.conta.nome, envio: "PENDENTE", envioErro: null, envioTentativas: 0 },
+  });
+  await registrar(r.conta, "aprovou", { missaoId, nucleo, numero, detalhe: r.ficha.nome ?? undefined });
+  revalidarNucleo(missaoId, nucleo, numero);
+  return { ok: `Ficha nº ${numeroFicha(numero)} aprovada. Ela vai para o Quadrante.` };
+}
+
+export async function devolverAction(missaoId: number, nucleo: string, numero: number, motivoBruto: string): Promise<Estado> {
+  const r = await fichaDoNucleo(missaoId, nucleo, numero);
+  if ("erro" in r) return { erro: r.erro };
+  if (r.ficha.status !== "ENVIADA") return { erro: "Só dá para devolver uma ficha enviada e ainda não conferida." };
+  const motivo = String(motivoBruto ?? "").trim().slice(0, 500);
+  if (!motivo) return { erro: "Escreva o que precisa ser corrigido." };
+  await db.ficha.update({ where: { id: r.ficha.id }, data: { status: "DEVOLVIDA", motivoDevolucao: motivo } });
+  await registrar(r.conta, "devolveu", { missaoId, nucleo, numero, detalhe: motivo });
+  revalidarNucleo(missaoId, nucleo, numero);
+  return { ok: "Ficha devolvida. Ao entrar de novo, a pessoa vê o que corrigir." };
+}
+
+// desistência antes da aprovação: registra e libera o nº com a mesma contra-senha. Depois de aprovada, é no Quadrante.
+export async function desistenciaAction(missaoId: number, nucleo: string, numero: number, motivoBruto: string): Promise<Estado> {
+  const r = await fichaDoNucleo(missaoId, nucleo, numero);
+  if ("erro" in r) return { erro: r.erro };
+  const { ficha, conta } = r;
+  if (ficha.status === "DISPONIVEL") return { erro: "Esta ficha ainda não foi preenchida." };
+  if (ficha.status === "APROVADA") return { erro: "Esta ficha já foi aprovada e está no Quadrante: a desistência agora é marcada lá, em Fichas." };
+  const motivo = String(motivoBruto ?? "").trim().replace(/\s+/g, " ");
+  if (motivo.length < 3) return { erro: "Escreva o motivo da desistência." };
+  if (motivo.length > 500) return { erro: "O motivo pode ter no máximo 500 caracteres." };
+  await db.$transaction(async (tx) => {
+    await tx.desistencia.create({
+      data: { missaoId, numero, nucleo, nome: ficha.nome ?? "(sem nome)", cpf: ficha.cpf, celular: ficha.celular, motivo, desistiuPor: conta.nome },
+    });
+    await liberarNumero(tx, missaoId, numero);
+  });
+  await registrar(conta, "desistencia", { missaoId, nucleo, numero, detalhe: motivo });
+  revalidarNucleo(missaoId, nucleo, numero);
   return { ok: `Desistência registrada. O nº ${numeroFicha(numero)} ficou livre com a mesma contra-senha: o cartão vale para quem for no lugar.` };
+}
+
+// ---------- administrador: missões e faixas ----------
+// libera (ou atualiza) a missão do Quadrante aqui, com os dados que a ficha pública mostra
+export async function liberarMissaoAction(missaoId: number): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const r = await q.missoes();
+  if (!r.ok) return { erro: r.erro };
+  const m = r.dados.missoes.find((x) => x.id === Number(missaoId));
+  if (!m) return { erro: "Missão não encontrada no Quadrante." };
+  if (!m.slug) return { erro: "A missão não tem apelido de endereço no Quadrante." };
+  const dados = {
+    nome: m.nome, tipo: m.tipo, slug: m.slug, dataInicio: m.dataInicio, dataFim: m.dataFim,
+    valor: m.valor, pixChave: m.pixChave, contatoFinanceiro: m.contatoFinanceiro,
+  };
+  const existia = await db.missao.findUnique({ where: { id: m.id }, select: { id: true } });
+  await db.missao.upsert({ where: { id: m.id }, create: { id: m.id, ...dados }, update: dados });
+  await registrar(admin, "missao", { missaoId: m.id, detalhe: `${existia ? "atualizou do Quadrante" : "liberou"}: ${m.nome}` });
+  revalidatePath("/missoes");
+  return { ok: existia ? `"${m.nome}" atualizada com os dados do Quadrante.` : `"${m.nome}" liberada. Crie as faixas e abra a ficha online.` };
+}
+
+export async function abrirFichaAction(missaoId: number, abrir: boolean): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const m = await db.missao.update({ where: { id: Number(missaoId) || 0 }, data: { fichaAberta: abrir } }).catch(() => null);
+  if (!m) return { erro: "Missão não encontrada." };
+  await registrar(admin, "missao", { missaoId: m.id, detalhe: `${abrir ? "abriu" : "fechou"} a ficha online: ${m.nome}` });
+  revalidatePath("/missoes");
+  return { ok: abrir ? "Ficha online aberta." : "Ficha online fechada." };
+}
+
+export async function criarFaixaAction(_prev: Estado, fd: FormData): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const missaoId = Number(fd.get("missaoId"));
+  const nucleo = texto(fd, "nucleo").trim();
+  const de = Number(fd.get("de"));
+  const ate = Number(fd.get("ate"));
+  const erro = erroFaixa(de, ate);
+  if (erro) return { erro };
+  const missao = await db.missao.findUnique({ where: { id: missaoId || 0 }, select: { id: true } });
+  if (!missao) return { erro: "Escolha a missão." };
+  const lista = await nucleosDoQuadrante();
+  if ("erro" in lista) return lista;
+  if (!lista.includes(nucleo)) return { erro: "Escolha o núcleo na lista." };
+  const r = await gerarFaixa(missaoId, de, ate, nucleo);
+  await registrar(admin, "faixa", { missaoId, nucleo, detalhe: `${numeroFicha(de)} a ${numeroFicha(ate)}: ${r.criadas} criada(s)` });
+  revalidatePath("/missoes");
+  const partes = [`${r.criadas} ${r.criadas === 1 ? "ficha criada" : "fichas criadas"} para ${nucleo}.`];
+  if (r.jaExistiam) partes.push(`${r.jaExistiam} ${r.jaExistiam === 1 ? "número já existia e ficou" : "números já existiam e ficaram"} como estava.`);
+  if (r.deOutroNucleo.length) partes.push(`De outro núcleo: ${textoFaixas(r.deOutroNucleo)}.`);
+  return { ok: partes.join(" ") };
+}
+
+// número que ninguém preencheu (ex.: faixa criada a mais)
+export async function excluirNumeroAction(missaoId: number, numero: number): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const f = await db.ficha.findUnique({ where: { missaoId_numero: { missaoId: Number(missaoId) || 0, numero: Number(numero) || 0 } } });
+  if (!f) return { erro: "Número não encontrado." };
+  if (f.status !== "DISPONIVEL") return { erro: "Só dá para excluir número que ninguém preencheu." };
+  await db.ficha.delete({ where: { id: f.id } });
+  await registrar(admin, "excluiu_numero", { missaoId, nucleo: f.nucleo, numero });
+  revalidatePath("/missoes");
+  revalidarNucleo(missaoId, f.nucleo);
+  return { ok: `Nº ${numeroFicha(numero)} excluído.` };
+}
+
+// preenchimento por engano ou teste, ainda não aprovado: volta em branco com a mesma contra-senha, sem desistência
+export async function apagarPreenchimentoAction(missaoId: number, numero: number): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const f = await db.ficha.findUnique({ where: { missaoId_numero: { missaoId: Number(missaoId) || 0, numero: Number(numero) || 0 } } });
+  if (!f) return { erro: "Número não encontrado." };
+  if (f.status === "APROVADA") return { erro: "Ficha já aprovada: está no Quadrante, e é lá que ela é excluída." };
+  if (f.status === "DISPONIVEL") return { erro: "Esta ficha ainda não foi preenchida." };
+  await db.$transaction((tx) => liberarNumero(tx, f.missaoId, f.numero));
+  await registrar(admin, "apagou", { missaoId, nucleo: f.nucleo, numero, detalhe: f.nome ?? undefined });
+  revalidarNucleo(missaoId, f.nucleo, numero);
+  return { ok: "Preenchimento apagado. O nº voltou em branco com a mesma contra-senha." };
 }

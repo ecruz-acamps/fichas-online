@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirNucleo } from "@/lib/auth";
-import * as q from "@/lib/quadrante";
+import { db } from "@/lib/db";
+import { lerDados } from "@/lib/fichas";
 import { registrar } from "@/lib/registro";
-import { caminhoNucleo, COR_SITUACAO, dataHora, lerParametros, numeroFicha, telefone } from "@/lib/regras";
+import { caminhoNucleo, COR_SITUACAO, dataHora, lerParametros, numeroFicha, ROTULO_ENVIO, ROTULO_SITUACAO, situacaoDaFicha, telefone } from "@/lib/regras";
+import { formatarContraSenha, mensagemConfirmacao } from "@/lib/fichaOnlineRegras";
+import { linkFicha } from "@/lib/link";
 import AcoesFicha from "./AcoesFicha";
 
 type Props = { params: Promise<{ missao: string; nucleo: string; numero: string }> };
@@ -32,14 +35,18 @@ export default async function FichaCompleta({ params }: Props) {
   const p = lerParametros(await params);
   if (!p || p.numero === undefined) notFound();
   const conta = await exigirNucleo(p.nucleo);
-  const r = await q.fichaCompleta(conta, p.missaoId, p.nucleo, p.numero);
-  if (!r.ok) {
-    if (r.status === 404) notFound();
-    return <p className="card p-4 text-sm text-[var(--signal)]">{r.erro}</p>;
-  }
-  const f = r.dados;
-  const d = f.dados;
+  const f = await db.ficha.findUnique({
+    where: { missaoId_numero: { missaoId: p.missaoId, numero: p.numero } },
+    include: { missao: true, selfie: { select: { fichaId: true } } },
+  });
+  if (!f || f.nucleo !== p.nucleo) notFound();
+  const desistiu =
+    f.status === "DISPONIVEL" && Boolean(await db.desistencia.findFirst({ where: { missaoId: p.missaoId, numero: p.numero }, select: { id: true } }));
+  const situacao = situacaoDaFicha(f.status, desistiu);
+  const d = lerDados(f.dados);
   if (d) await registrar(conta, "viu_ficha", { missaoId: p.missaoId, nucleo: p.nucleo, numero: p.numero });
+  const link = await linkFicha(f.missao.slug);
+  const whatsapp = (texto: string) => (f.celular ? `https://wa.me/55${f.celular}?text=${encodeURIComponent(texto)}` : null);
   const api = `/api/m/${p.missaoId}/${encodeURIComponent(p.nucleo)}/${p.numero}`;
 
   return (
@@ -48,16 +55,21 @@ export default async function FichaCompleta({ params }: Props) {
         ← {p.nucleo}
       </Link>
       <div className="card flex flex-wrap items-start gap-4 p-4">
-        {f.temSelfie && (
+        {f.selfie && (
           // eslint-disable-next-line @next/next/no-img-element -- imagem protegida, servida pelo próprio app sem cache
           <img src={`${api}/selfie`} alt="Selfie" className="h-36 w-36 rounded-lg object-cover" />
         )}
         <div className="min-w-0 flex-1 space-y-1">
           <p className="font-mono text-sm text-[var(--sky)]">Ficha nº {numeroFicha(f.numero)}</p>
           <h1 className="page-title">{d?.nome ?? "Ficha ainda não preenchida"}</h1>
-          <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${COR_SITUACAO[f.situacao]}`}>{f.rotulo}</span>
-          {f.motivoDevolucao && <p className="text-sm text-[var(--signal)]">Devolvida: {f.motivoDevolucao}</p>}
-          {f.pagamento && <p className="text-sm">Pagamento: {f.pagamento}</p>}
+          <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${COR_SITUACAO[situacao]}`}>{ROTULO_SITUACAO[situacao]}</span>
+          {f.status === "DEVOLVIDA" && f.motivoDevolucao && <p className="text-sm text-[var(--signal)]">Devolvida: {f.motivoDevolucao}</p>}
+          {f.envio && (
+            <p className={`text-sm ${f.envio === "ERRO" ? "text-[var(--signal)]" : ""}`}>
+              {ROTULO_ENVIO[f.envio]}
+              {f.envio === "ERRO" && f.envioErro ? `: ${f.envioErro}` : ""}
+            </p>
+          )}
           {d && (
             <p className="text-sm">
               <a href={`${api}/pdf`} target="_blank" rel="noopener" className="btn-link">
@@ -72,9 +84,13 @@ export default async function FichaCompleta({ params }: Props) {
         missaoId={p.missaoId}
         nucleo={p.nucleo}
         numero={f.numero}
-        contraSenha={f.contraSenha}
-        podeDesistir={f.situacao === "AGUARDANDO" || f.situacao === "DEVOLVIDA" || f.situacao === "CONFIRMADA"}
+        status={f.status}
+        contraSenha={f.status === "APROVADA" ? null : formatarContraSenha(f.contraSenha)}
         nome={d?.nome ?? null}
+        admin={conta.admin}
+        whatsappAprovada={d ? whatsapp(mensagemConfirmacao(d.nome, f.missao.nome)) : null}
+        textoDevolucao={d ? { nome: d.nome, missao: f.missao.nome, link } : null}
+        celular={f.celular}
       />
 
       {d && (
@@ -132,9 +148,9 @@ export default async function FichaCompleta({ params }: Props) {
           <Secao titulo="Termos e envio">
             <Linha rotulo="Saúde, LGPD e imagem" valor={d.aceiteSaude && d.aceiteLgpd && d.aceiteImagem ? "Aceitos" : "—"} />
             <Linha rotulo="Assinatura" valor={d.assinatura} />
-            <Linha rotulo="Aceite em" valor={dataHora(f.aceiteEm)} />
-            <Linha rotulo="Enviada em" valor={dataHora(f.enviadaEm)} />
-            {f.confirmadaEm && <Linha rotulo="Confirmada" valor={`${dataHora(f.confirmadaEm)} por ${f.confirmadaPor ?? "—"}`} />}
+            <Linha rotulo="Aceite em" valor={dataHora(f.aceiteEm?.toISOString())} />
+            <Linha rotulo="Enviada em" valor={dataHora(f.enviadaEm?.toISOString())} />
+            {f.aprovadaEm && <Linha rotulo="Aprovada" valor={`${dataHora(f.aprovadaEm.toISOString())} por ${f.aprovadaPor ?? "—"}`} />}
           </Secao>
         </>
       )}

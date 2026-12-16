@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { COR_SITUACAO, filtrarFichas, numeroFicha, ROTULO_SITUACAO, SITUACOES, telefone, type FichaLista } from "@/lib/regras";
+import { COR_SITUACAO, filtrarFichas, numeroFicha, ROTULO_ENVIO, ROTULO_SITUACAO, SITUACOES, telefone, type FichaLista } from "@/lib/regras";
 
 export default function ListaFichas({ fichas, base }: { fichas: FichaLista[]; base: string }) {
   const [situacao, setSituacao] = useState("");
@@ -24,7 +24,7 @@ export default function ListaFichas({ fichas, base }: { fichas: FichaLista[]; ba
         </select>
       </div>
       {fichas.length === 0 ? (
-        <p className="mt-4 text-sm text-[var(--ink-soft)]/70">O Quadrante ainda não criou fichas online para este núcleo nesta missão.</p>
+        <p className="mt-4 text-sm text-[var(--ink-soft)]/70">Ainda não há fichas criadas para este núcleo nesta missão. O administrador do app cria as faixas em Missões.</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-sm">
@@ -34,7 +34,7 @@ export default function ListaFichas({ fichas, base }: { fichas: FichaLista[]; ba
                 <th className="py-2 pr-3">Nome</th>
                 <th className="py-2 pr-3">Celular</th>
                 <th className="py-2 pr-3">Situação</th>
-                <th className="py-2 pr-3">Pagamento</th>
+                <th className="py-2 pr-3">Quadrante</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--line)]">
@@ -48,10 +48,10 @@ export default function ListaFichas({ fichas, base }: { fichas: FichaLista[]; ba
                   <td className="py-2 pr-3">{f.nome ?? <span className="text-[var(--ink-soft)]/50">—</span>}</td>
                   <td className="py-2 pr-3 whitespace-nowrap">{telefone(f.celular) || "—"}</td>
                   <td className="py-2 pr-3">
-                    <span className={`rounded-full px-2 py-0.5 text-xs ${COR_SITUACAO[f.situacao]}`}>{f.rotulo}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${COR_SITUACAO[f.situacao]}`}>{ROTULO_SITUACAO[f.situacao]}</span>
                     {f.motivoDevolucao && <span className="block text-xs text-[var(--signal)]">{f.motivoDevolucao}</span>}
                   </td>
-                  <td className="py-2 pr-3">{f.pagamento ?? "—"}</td>
+                  <td className={`py-2 pr-3 text-xs ${f.envio === "ERRO" ? "text-[var(--signal)]" : ""}`}>{f.envio ? ROTULO_ENVIO[f.envio] : "—"}</td>
                 </tr>
               ))}
             </tbody>
