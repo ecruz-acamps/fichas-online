@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirNucleo } from "@/lib/auth";
 import { fichasDoNucleo } from "@/lib/nucleo";
+import { linkFicha } from "@/lib/link";
 import { caminhoNucleo, dataHora, lerParametros, numeroFicha } from "@/lib/regras";
 import ListaFichas from "./ListaFichas";
 
@@ -14,6 +15,7 @@ export default async function FichasDoNucleo({ params }: Props) {
   const r = await fichasDoNucleo(p.missaoId, p.nucleo);
   if (!r) notFound();
   const { missao, resumo, fichas, desistencias } = r;
+  const link = await linkFicha(missao.slug);
   const cards: [string, number, string?][] = [
     ["Recebidas", resumo.recebidas],
     ["Preenchidas", resumo.preenchidas],
@@ -21,9 +23,9 @@ export default async function FichasDoNucleo({ params }: Props) {
     ["Devolvidas", resumo.devolvidas, "text-[var(--signal)]"],
     ["Aprovadas", resumo.aprovadas, "text-[var(--success)]"],
     ["Faltam preencher", resumo.faltam],
+    ["Fichas de papel", resumo.usadasNoPapel],
     ["Desistências", resumo.desistencias, "text-[var(--purple)]"],
   ];
-  if (resumo.usadasNoPapel) cards.push(["Usadas no papel", resumo.usadasNoPapel]);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -37,7 +39,7 @@ export default async function FichasDoNucleo({ params }: Props) {
           Cartões (imprimir ou WhatsApp)
         </Link>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
         {cards.map(([rotulo, valor, cor]) => (
           <div key={rotulo} className="stat-card">
             <p className="text-xs text-[var(--ink-soft)]/70">{rotulo}</p>
@@ -45,7 +47,7 @@ export default async function FichasDoNucleo({ params }: Props) {
           </div>
         ))}
       </div>
-      <ListaFichas fichas={fichas} base={caminhoNucleo(p.missaoId, p.nucleo)} />
+      <ListaFichas fichas={fichas} base={caminhoNucleo(p.missaoId, p.nucleo)} missaoId={p.missaoId} nucleo={p.nucleo} missaoNome={missao.nome} link={link} />
       {desistencias.length > 0 && (
         <section className="card p-4">
           <h2 className="font-medium text-[var(--ink)]">Desistências</h2>

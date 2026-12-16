@@ -170,6 +170,24 @@ export async function trocarContraSenhaAction(missaoId: number, nucleo: string, 
   return { ok: `Nova contra-senha da ficha nº ${numeroFicha(numero)}. A anterior deixou de valer.`, contraSenha: formatarContraSenha(contraSenha) };
 }
 
+// ficha de PAPEL: o núcleo entregou ficha de papel com este nº (controle). O cartão deixa de abrir a ficha online e o
+// nº sai de "faltam preencher". Só nº que ninguém preencheu; desfaz enquanto o Quadrante não cadastrou a ficha de papel.
+export async function fichaDePapelAction(missaoId: number, nucleo: string, numero: number, papel: boolean): Promise<Estado> {
+  const r = await fichaDoNucleo(missaoId, nucleo, numero);
+  if ("erro" in r) return { erro: r.erro };
+  if (papel) {
+    if (r.ficha.status !== "DISPONIVEL") return { erro: "Esta ficha já foi preenchida online: não dá para marcar como papel." };
+    if (r.ficha.papelEm || r.ficha.usadaNoPapel) return { ok: "Já estava marcada como ficha de papel." };
+    await db.ficha.update({ where: { id: r.ficha.id }, data: { papelEm: new Date(), papelPor: r.conta.nome } });
+  } else {
+    if (r.ficha.usadaNoPapel) return { erro: "A ficha de papel deste nº já está cadastrada no Quadrante: só a secretaria desfaz, lá." };
+    await db.ficha.update({ where: { id: r.ficha.id }, data: { papelEm: null, papelPor: null } });
+  }
+  await registrar(r.conta, papel ? "papel" : "papel_desfeito", { missaoId, nucleo, numero });
+  revalidarNucleo(missaoId, nucleo, numero);
+  return { ok: papel ? `Nº ${numeroFicha(numero)} marcado como ficha de papel.` : `Nº ${numeroFicha(numero)} voltou para a ficha online.` };
+}
+
 // aprovada: sai do alcance do neocampista e entra na fila de envio ao Quadrante
 export async function aprovarAction(missaoId: number, nucleo: string, numero: number): Promise<Estado> {
   const r = await fichaDoNucleo(missaoId, nucleo, numero);

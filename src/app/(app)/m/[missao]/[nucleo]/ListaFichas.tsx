@@ -1,14 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { fichaDePapelAction } from "@/lib/actions";
+import { mensagemCartao } from "@/lib/fichaOnlineRegras";
 import { COR_SITUACAO, filtrarFichas, numeroFicha, ROTULO_ENVIO, ROTULO_SITUACAO, SITUACOES, telefone, type FichaLista } from "@/lib/regras";
+import CopiarCartao from "./CopiarCartao";
 
-export default function ListaFichas({ fichas, base }: { fichas: FichaLista[]; base: string }) {
+type Props = { fichas: FichaLista[]; base: string; missaoId: number; nucleo: string; missaoNome: string; link: string };
+
+// Lista do núcleo: cada linha já traz a contra-senha e o "Copiar" (mensagem pronta para o WhatsApp da pessoa), e o
+// nº ainda não preenchido pode ser marcado como "Ficha de papel" (controle do núcleo; o cartão deixa de abrir a ficha).
+export default function ListaFichas({ fichas, base, missaoId, nucleo, missaoNome, link }: Props) {
   const [situacao, setSituacao] = useState("");
   const [busca, setBusca] = useState("");
+  const [aviso, setAviso] = useState<{ ok?: string; erro?: string } | null>(null);
+  const [pendente, start] = useTransition();
   const lista = useMemo(() => filtrarFichas(fichas, situacao, busca), [fichas, situacao, busca]);
   const conta = (s: string) => fichas.filter((f) => f.situacao === s).length;
+
+  function papel(numero: number, marcar: boolean) {
+    const n = numeroFicha(numero);
+    const pergunta = marcar
+      ? `Marcar o nº ${n} como ficha de PAPEL?\n\nUse quando a pessoa vai preencher a ficha de papel. O cartão deste nº deixa de abrir a ficha online.`
+      : `Desfazer a ficha de papel do nº ${n}?\n\nO cartão volta a abrir a ficha online.`;
+    if (!window.confirm(pergunta)) return;
+    start(async () => {
+      const r = await fichaDePapelAction(missaoId, nucleo, numero, marcar);
+      setAviso(r?.erro ? { erro: r.erro } : { ok: r?.ok });
+    });
+  }
 
   return (
     <section className="card p-4">
@@ -23,6 +44,11 @@ export default function ListaFichas({ fichas, base }: { fichas: FichaLista[]; ba
           ))}
         </select>
       </div>
+      {aviso && (
+        <p role="status" className={`mt-3 text-sm ${aviso.erro ? "text-[var(--signal)]" : "text-[var(--success)]"}`}>
+          {aviso.erro ?? aviso.ok}
+        </p>
+      )}
       {fichas.length === 0 ? (
         <p className="mt-4 text-sm text-[var(--ink-soft)]/70">Ainda não há fichas criadas para este núcleo nesta missão. O administrador do app cria as faixas em Missões.</p>
       ) : (
@@ -31,29 +57,60 @@ export default function ListaFichas({ fichas, base }: { fichas: FichaLista[]; ba
             <thead className="text-left text-xs text-[var(--ink-soft)]/70">
               <tr>
                 <th className="py-2 pr-3">Nº</th>
+                <th className="py-2 pr-3">Contra-senha</th>
                 <th className="py-2 pr-3">Nome</th>
-                <th className="py-2 pr-3">Celular</th>
+                <th className="hidden py-2 pr-3 sm:table-cell">Celular</th>
                 <th className="py-2 pr-3">Situação</th>
-                <th className="py-2 pr-3">Quadrante</th>
+                <th className="hidden py-2 pr-3 md:table-cell">Quadrante</th>
+                <th className="hidden py-2 pr-3 sm:table-cell"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--line)]">
-              {lista.map((f) => (
-                <tr key={f.numero} className="hover:bg-[var(--sky-soft)]/40">
-                  <td className="py-2 pr-3 font-mono">
-                    <Link href={`${base}/${f.numero}`} className="btn-link">
-                      {numeroFicha(f.numero)}
-                    </Link>
-                  </td>
-                  <td className="py-2 pr-3">{f.nome ?? <span className="text-[var(--ink-soft)]/50">—</span>}</td>
-                  <td className="py-2 pr-3 whitespace-nowrap">{telefone(f.celular) || "—"}</td>
-                  <td className="py-2 pr-3">
-                    <span className={`rounded-full px-2 py-0.5 text-xs ${COR_SITUACAO[f.situacao]}`}>{ROTULO_SITUACAO[f.situacao]}</span>
-                    {f.motivoDevolucao && <span className="block text-xs text-[var(--signal)]">{f.motivoDevolucao}</span>}
-                  </td>
-                  <td className={`py-2 pr-3 text-xs ${f.envio === "ERRO" ? "text-[var(--signal)]" : ""}`}>{f.envio ? ROTULO_ENVIO[f.envio] : "—"}</td>
-                </tr>
-              ))}
+              {lista.map((f) => {
+                const livre = f.situacao === "NAO_PREENCHIDA" || f.situacao === "DESISTIU";
+                const papelAqui = f.situacao === "USADA_NO_PAPEL";
+                const acoes = (
+                  <>
+                    {f.contraSenha && (
+                      <CopiarCartao compacto texto={mensagemCartao(missaoNome, numeroFicha(f.numero), f.contraSenha, link)} />
+                    )}
+                    {livre && (
+                      <button type="button" disabled={pendente} onClick={() => papel(f.numero, true)} className="btn-link whitespace-nowrap text-xs">
+                        Ficha de papel
+                      </button>
+                    )}
+                    {papelAqui && !f.papelNoQuadrante && (
+                      <button type="button" disabled={pendente} onClick={() => papel(f.numero, false)} className="btn-link whitespace-nowrap text-xs">
+                        Desfazer papel
+                      </button>
+                    )}
+                  </>
+                );
+                return (
+                  <tr key={f.numero} className="hover:bg-[var(--sky-soft)]/40">
+                    <td className="py-2 pr-3 font-mono">
+                      <Link href={`${base}/${f.numero}`} className="btn-link">
+                        {numeroFicha(f.numero)}
+                      </Link>
+                    </td>
+                    <td className="py-2 pr-3 whitespace-nowrap font-mono tracking-wider">{f.contraSenha ?? <span className="text-[var(--ink-soft)]/50">—</span>}</td>
+                    <td className="py-2 pr-3">{f.nome ?? <span className="text-[var(--ink-soft)]/50">—</span>}</td>
+                    <td className="hidden py-2 pr-3 whitespace-nowrap sm:table-cell">{telefone(f.celular) || "—"}</td>
+                    <td className="py-2 pr-3">
+                      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs ${COR_SITUACAO[f.situacao]}`}>{ROTULO_SITUACAO[f.situacao]}</span>
+                      {f.motivoDevolucao && <span className="block text-xs text-[var(--signal)]">{f.motivoDevolucao}</span>}
+                      {/* no celular os botões ficam aqui, embaixo da situação */}
+                      <div className="mt-2 flex flex-wrap items-center gap-3 empty:hidden sm:hidden">{acoes}</div>
+                    </td>
+                    <td className={`hidden py-2 pr-3 text-xs md:table-cell ${f.envio === "ERRO" ? "text-[var(--signal)]" : ""}`}>
+                      {papelAqui ? (f.papelNoQuadrante ? "Papel cadastrado" : "Papel: falta cadastrar") : f.envio ? ROTULO_ENVIO[f.envio] : "—"}
+                    </td>
+                    <td className="hidden py-2 pr-3 sm:table-cell">
+                      <div className="flex flex-wrap items-center justify-end gap-3">{acoes}</div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           {lista.length === 0 && <p className="mt-3 text-sm text-[var(--ink-soft)]/70">Nenhuma ficha com esse filtro.</p>}

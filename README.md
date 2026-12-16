@@ -63,7 +63,7 @@ criadas lá, o Quadrante recusa até elas serem migradas para o app.
 | Tela | O quê |
 |---|---|
 | **Início** | Missões liberadas × núcleos da conta, com quantas fichas cada um tem. |
-| **Núcleo** | Resumo (recebidas, preenchidas, aguardando o núcleo, devolvidas, aprovadas, faltam, desistências) e a lista com nº, nome, celular, situação e envio ao Quadrante, com busca e filtro. Embaixo, as desistências com motivo. |
+| **Núcleo** | Resumo (recebidas, preenchidas, aguardando o núcleo, devolvidas, aprovadas, faltam, fichas de papel, desistências) e a lista com nº, **contra-senha**, nome, celular, situação e envio ao Quadrante, com busca e filtro. Em cada linha ainda não aprovada, **Copiar** põe a mensagem pronta (nº, contra-senha e endereço) para colar no WhatsApp da pessoa, e **WhatsApp** abre o WhatsApp com ela. **Ficha de papel**: no nº que ninguém preencheu, o núcleo marca que entregou a ficha de papel (controle): o nº sai de "faltam preencher", o cartão deixa de abrir a ficha online e o Quadrante mostra "Papel: falta cadastrar" até a secretaria cadastrar a ficha de papel lá. **Desfazer papel** corrige um engano enquanto ela não foi cadastrada. No celular, os botões ficam embaixo da situação. Embaixo, as desistências com motivo. |
 | **Ficha** | Ficha completa, selfie, PDF, aprovar, devolver, trocar contra-senha, desistência; depois de aprovada, se já está no Quadrante (ou o motivo da recusa). |
 | **Imprimir cartões** | Os nºs não preenchidos (dá para incluir os preenchidos e ainda não aprovados). |
 | **Minha conta** | Trocar (ou criar) a própria senha. |

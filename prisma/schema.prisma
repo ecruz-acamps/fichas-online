@@ -100,6 +100,10 @@ model Ficha {
 
   // o Quadrante já tem uma ficha de papel com este nº: o cartão não abre a ficha (até o nº ficar livre lá)
   usadaNoPapel Boolean @default(false)
+  // o núcleo entregou ficha de PAPEL com este nº (botão "Ficha de papel" na lista): o cartão não abre a ficha online.
+  // Some sozinho se o Quadrante, depois de cadastrar a ficha de papel, liberar o nº (desistência ou ficha excluída lá).
+  papelEm  DateTime?
+  papelPor String?
 
   // envio ao Quadrante depois de aprovada (src/lib/envio.ts): PENDENTE (na fila; falha de rede tenta de novo sozinha)
   // | ENVIADA | ERRO (o Quadrante recusou, ex.: nº de papel de outra pessoa; o administrador manda de novo)

@@ -7,7 +7,7 @@ import { formatarContraSenha, mensagemCartao } from "@/lib/fichaOnlineRegras";
 import { registrar } from "@/lib/registro";
 import { caminhoNucleo, lerParametros, numeroFicha } from "@/lib/regras";
 import BotaoImprimir from "./BotaoImprimir";
-import CopiarCartao from "./CopiarCartao";
+import CopiarCartao from "../CopiarCartao";
 
 // cartões para recortar e entregar (mesmo modelo do Quadrante): nº, contra-senha e o endereço da ficha online.
 // Cada cartão também pode ir pelo WhatsApp: "Copiar" põe a mensagem pronta na área de transferência.
@@ -22,7 +22,7 @@ export default async function Cartoes({ params, searchParams }: Props) {
   const missao = await db.missao.findUnique({ where: { id: p.missaoId } });
   if (!missao) notFound();
   const fichas = await db.ficha.findMany({
-    where: { missaoId: p.missaoId, nucleo: p.nucleo, status: todos ? { in: ["DISPONIVEL", "ENVIADA", "DEVOLVIDA"] } : "DISPONIVEL", usadaNoPapel: false },
+    where: { missaoId: p.missaoId, nucleo: p.nucleo, status: todos ? { in: ["DISPONIVEL", "ENVIADA", "DEVOLVIDA"] } : "DISPONIVEL", usadaNoPapel: false, papelEm: null },
     select: { numero: true, contraSenha: true },
     orderBy: { numero: "asc" },
   });

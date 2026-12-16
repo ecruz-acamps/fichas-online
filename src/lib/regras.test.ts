@@ -59,6 +59,10 @@ test("situação, resumo e faixas", async () => {
   assert.equal(situacaoDaFicha("APROVADA", false), "APROVADA");
   assert.equal(situacaoDaFicha("DISPONIVEL", true, true), "USADA_NO_PAPEL");
   assert.equal(situacaoDaFicha("ENVIADA", false, true), "AGUARDANDO");
+  // marcada pelo núcleo como ficha de papel (ainda não cadastrada no Quadrante)
+  assert.equal(situacaoDaFicha("DISPONIVEL", false, false, true), "USADA_NO_PAPEL");
+  assert.equal(situacaoDaFicha("DISPONIVEL", true, false, true), "USADA_NO_PAPEL");
+  assert.equal(resumoDoNucleo(["NAO_PREENCHIDA", "USADA_NO_PAPEL"], 0).faltam, 1);
   assert.deepEqual(resumoDoNucleo(["NAO_PREENCHIDA", "DESISTIU", "AGUARDANDO", "DEVOLVIDA", "APROVADA", "APROVADA"], 3), {
     recebidas: 6, preenchidas: 4, aguardando: 1, devolvidas: 1, aprovadas: 2, desistencias: 3, usadasNoPapel: 0, faltam: 2,
   });

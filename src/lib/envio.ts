@@ -94,7 +94,8 @@ export async function sincronizarMissao(missaoId: number): Promise<{ ok: true; l
 
   const papel = r.dados.usadasNoPapel;
   await db.$transaction([
-    db.ficha.updateMany({ where: { missaoId, usadaNoPapel: true, numero: { notIn: papel } }, data: { usadaNoPapel: false } }),
+    // a ficha de papel saiu do Quadrante (desistência ou excluída lá): o nº volta a ser livre aqui, também para o núcleo
+    db.ficha.updateMany({ where: { missaoId, usadaNoPapel: true, numero: { notIn: papel } }, data: { usadaNoPapel: false, papelEm: null, papelPor: null } }),
     db.ficha.updateMany({ where: { missaoId, usadaNoPapel: false, numero: { in: papel } }, data: { usadaNoPapel: true } }),
     db.missao.update({ where: { id: missaoId }, data: { sincronizadaEm: new Date(), sincronizacaoErro: null } }),
   ]);
