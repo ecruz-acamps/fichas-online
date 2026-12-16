@@ -1,0 +1,143 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { exigirNucleo } from "@/lib/auth";
+import * as q from "@/lib/quadrante";
+import { registrar } from "@/lib/registro";
+import { caminhoNucleo, COR_SITUACAO, dataHora, lerParametros, numeroFicha, telefone } from "@/lib/regras";
+import AcoesFicha from "./AcoesFicha";
+
+type Props = { params: Promise<{ missao: string; nucleo: string; numero: string }> };
+
+const simNao = (b: boolean) => (b ? "Sim" : "Não");
+
+function Linha({ rotulo, valor }: { rotulo: string; valor: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[10rem_1fr] gap-3 py-1.5 text-sm">
+      <dt className="text-[var(--ink-soft)]/70">{rotulo}</dt>
+      <dd className="whitespace-pre-line">{valor === null || valor === undefined || valor === "" ? "—" : valor}</dd>
+    </div>
+  );
+}
+
+function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section className="card p-4">
+      <h2 className="mb-2 font-medium text-[var(--ink)]">{titulo}</h2>
+      <dl className="divide-y divide-[var(--line)]">{children}</dl>
+    </section>
+  );
+}
+
+export default async function FichaCompleta({ params }: Props) {
+  const p = lerParametros(await params);
+  if (!p || p.numero === undefined) notFound();
+  const conta = await exigirNucleo(p.nucleo);
+  const r = await q.fichaCompleta(conta, p.missaoId, p.nucleo, p.numero);
+  if (!r.ok) {
+    if (r.status === 404) notFound();
+    return <p className="card p-4 text-sm text-[var(--signal)]">{r.erro}</p>;
+  }
+  const f = r.dados;
+  const d = f.dados;
+  if (d) await registrar(conta, "viu_ficha", { missaoId: p.missaoId, nucleo: p.nucleo, numero: p.numero });
+  const api = `/api/m/${p.missaoId}/${encodeURIComponent(p.nucleo)}/${p.numero}`;
+
+  return (
+    <div className="space-y-4">
+      <Link href={caminhoNucleo(p.missaoId, p.nucleo)} className="btn-link text-sm">
+        ← {p.nucleo}
+      </Link>
+      <div className="card flex flex-wrap items-start gap-4 p-4">
+        {f.temSelfie && (
+          // eslint-disable-next-line @next/next/no-img-element -- imagem protegida, servida pelo próprio app sem cache
+          <img src={`${api}/selfie`} alt="Selfie" className="h-36 w-36 rounded-lg object-cover" />
+        )}
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="font-mono text-sm text-[var(--sky)]">Ficha nº {numeroFicha(f.numero)}</p>
+          <h1 className="page-title">{d?.nome ?? "Ficha ainda não preenchida"}</h1>
+          <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${COR_SITUACAO[f.situacao]}`}>{f.rotulo}</span>
+          {f.motivoDevolucao && <p className="text-sm text-[var(--signal)]">Devolvida: {f.motivoDevolucao}</p>}
+          {f.pagamento && <p className="text-sm">Pagamento: {f.pagamento}</p>}
+          {d && (
+            <p className="text-sm">
+              <a href={`${api}/pdf`} target="_blank" rel="noopener" className="btn-link">
+                Baixar PDF da ficha
+              </a>
+            </p>
+          )}
+        </div>
+      </div>
+
+      <AcoesFicha
+        missaoId={p.missaoId}
+        nucleo={p.nucleo}
+        numero={f.numero}
+        contraSenha={f.contraSenha}
+        podeDesistir={f.situacao === "AGUARDANDO" || f.situacao === "DEVOLVIDA" || f.situacao === "CONFIRMADA"}
+        nome={d?.nome ?? null}
+      />
+
+      {d && (
+        <>
+          <Secao titulo="Dados pessoais">
+            <Linha rotulo="Nascimento" valor={d.nascimento.split("-").reverse().join("/")} />
+            <Linha rotulo="Sexo" valor={d.sexo === "MASCULINO" ? "Masculino" : "Feminino"} />
+            <Linha rotulo="CPF" valor={d.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4")} />
+            <Linha rotulo="RG" valor={d.rg} />
+            <Linha rotulo="Celular" valor={telefone(d.celular)} />
+            <Linha rotulo="Telefone fixo" valor={telefone(d.telefoneFixo)} />
+            <Linha rotulo="E-mail" valor={d.email} />
+            <Linha rotulo="Rede social" valor={d.redeSocial} />
+            <Linha rotulo="Endereço" valor={`${d.endereco}, ${d.numeroEndereco} — ${d.bairro}, ${d.cidade}${d.cep ? ` (CEP ${d.cep})` : ""}`} />
+            <Linha rotulo="Altura / peso" valor={[d.altura ? `${String(d.altura).replace(".", ",")} m` : null, d.peso ? `${d.peso} kg` : null].filter(Boolean).join(" · ")} />
+            <Linha rotulo="Camiseta" valor={d.camiseta} />
+          </Secao>
+          <Secao titulo="Vida na Igreja">
+            <Linha rotulo="Batizado" valor={simNao(d.batizado)} />
+            <Linha rotulo="Primeira comunhão" valor={simNao(d.primeiraComunhao)} />
+            <Linha rotulo="Crismado" valor={simNao(d.crismado)} />
+            <Linha rotulo="Casou na Igreja" valor={simNao(d.casouNaIgreja)} />
+            <Linha rotulo="Segunda união" valor={simNao(d.segundaUniao)} />
+            <Linha rotulo="Pastoral" valor={d.pastoral} />
+          </Secao>
+          <Secao titulo="Saúde">
+            <Linha rotulo="Toma remédio" valor={simNao(d.tomaRemedio)} />
+            {d.medicacao && (
+              <Linha
+                rotulo="Medicação"
+                valor={[["Jejum", d.medicacao.jejum], ["Manhã", d.medicacao.manha], ["Meio-dia", d.medicacao.meioDia], ["Noite", d.medicacao.noite]]
+                  .filter(([, v]) => v)
+                  .map(([h, v]) => `${h}: ${v}`)
+                  .join("\n")}
+              />
+            )}
+            <Linha rotulo="Alergia a medicação" valor={d.alergiaMedicacao} />
+            <Linha rotulo="Restrição médica" valor={d.restricaoMedica} />
+            <Linha rotulo="Vício" valor={d.vicio} />
+          </Secao>
+          <Secao titulo="Responsáveis">
+            {d.responsaveis.map((x, i) => (
+              <Linha
+                key={i}
+                rotulo={`${x.nome} (${x.parentesco})`}
+                valor={[telefone(x.telefone), [x.endereco, x.bairro].filter(Boolean).join(" - "), x.referencia && `Ref.: ${x.referencia}`].filter(Boolean).join("\n")}
+              />
+            ))}
+          </Secao>
+          <Secao titulo="Outras informações">
+            <Linha rotulo="Parente ou amigo" valor={d.parenteAmigo} />
+            <Linha rotulo="Quem convidou" valor={d.quemConvidou} />
+            <Linha rotulo="Por que quer participar" valor={d.motivo} />
+          </Secao>
+          <Secao titulo="Termos e envio">
+            <Linha rotulo="Saúde, LGPD e imagem" valor={d.aceiteSaude && d.aceiteLgpd && d.aceiteImagem ? "Aceitos" : "—"} />
+            <Linha rotulo="Assinatura" valor={d.assinatura} />
+            <Linha rotulo="Aceite em" valor={dataHora(f.aceiteEm)} />
+            <Linha rotulo="Enviada em" valor={dataHora(f.enviadaEm)} />
+            {f.confirmadaEm && <Linha rotulo="Confirmada" valor={`${dataHora(f.confirmadaEm)} por ${f.confirmadaPor ?? "—"}`} />}
+          </Secao>
+        </>
+      )}
+    </div>
+  );
+}

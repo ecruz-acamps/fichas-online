@@ -1,0 +1,33 @@
+import Link from "next/link";
+import FaixaTribos from "../FaixaTribos";
+import { exigirConta } from "@/lib/auth";
+import { sairAction } from "@/lib/actions";
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const conta = await exigirConta();
+  return (
+    <div className="min-h-screen">
+      <header className="bg-[var(--ink)] text-white print:hidden">
+        <FaixaTribos className="h-1" />
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-sm">
+          <Link href="/" className="font-[var(--font-spectral)] text-lg">
+            Quadrante Núcleos
+          </Link>
+          <nav className="flex flex-wrap gap-4 text-white/80">
+            <Link href="/" className="hover:text-white">Início</Link>
+            {conta.admin && <Link href="/contas" className="hover:text-white">Contas</Link>}
+            {conta.admin && <Link href="/registro" className="hover:text-white">Registro</Link>}
+            <Link href="/minha-conta" className="hover:text-white">Minha conta</Link>
+          </nav>
+          <div className="ml-auto flex items-center gap-3 text-white/70">
+            <span className="hidden sm:inline">{conta.nome}</span>
+            <form action={sairAction}>
+              <button className="hover:text-white underline-offset-2 hover:underline">Sair</button>
+            </form>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl px-4 py-6 print:max-w-none print:p-0">{children}</main>
+    </div>
+  );
+}
