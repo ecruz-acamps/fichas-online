@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caminhoFicha, erroSenha, filtrarFichas, lerParametros, senhaProvisoria, telefone, validarConta, type FichaLista } from "./regras";
+import { caminhoFicha, erroSenha, estaNaSecretaria, filtrarFichas, lerParametros, senhaProvisoria, telefone, validarConta, type FichaLista } from "./regras";
 
 const LISTA = ["ANGELINA", "PALHOÇA - CENTRO", "FLORIANOPOLIS"];
 
@@ -88,4 +88,11 @@ test("envio ao Quadrante: situação de cada nº, falhas e desistência", async 
   assert.equal(desistenciaDaFicha(d, aprovada), d);
   assert.equal(desistenciaDaFicha({ ...d, desistiuEm: "2026-12-01T10:00:00Z" }, aprovada), null); // de outra pessoa, antes
   assert.equal(desistenciaDaFicha(null, aprovada), null);
+});
+
+test("aprovada que o Quadrante já recebeu sai da lista do núcleo", () => {
+  assert.equal(estaNaSecretaria({ situacao: "APROVADA", envio: "ENVIADA" }), true);
+  assert.equal(estaNaSecretaria({ situacao: "APROVADA", envio: "PENDENTE" }), false);
+  assert.equal(estaNaSecretaria({ situacao: "APROVADA", envio: "ERRO" }), false);
+  assert.equal(estaNaSecretaria({ situacao: "AGUARDANDO", envio: null }), false);
 });
