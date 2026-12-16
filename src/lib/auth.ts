@@ -2,7 +2,7 @@
 // sessão da conta. Entrar de novo, sair, trocar a senha ou desativar a conta invalida as sessões anteriores.
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import crypto from "node:crypto";
 import { db } from "./db";
@@ -21,7 +21,16 @@ function assinaturaValida(payload: string, assinatura: string) {
   const b = Buffer.from(assinatura, "hex");
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
-export const cookieSeguro = () => (process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE !== "false" : process.env.NODE_ENV === "production");
+// Cookie só por HTTPS quando o acesso veio por HTTPS: pelo túnel da Cloudflare (que manda X-Forwarded-Proto: https)
+// ele é seguro; pelo IP do servidor na rede local (http://IP:4009) não, senão o navegador descarta o cookie e o
+// primeiro clique depois de entrar volta para o login. COOKIE_SECURE="true" ou "false" no .env força um dos dois.
+export async function cookieSeguro() {
+  const forcado = process.env.COOKIE_SECURE;
+  if (forcado) return forcado !== "false";
+  if (process.env.NODE_ENV !== "production") return false;
+  const proto = (await headers()).get("x-forwarded-proto")?.split(",")[0].trim().toLowerCase();
+  return proto !== "http";
+}
 
 export async function criarSessao(contaId: number) {
   const conta = await db.conta.update({
@@ -34,7 +43,7 @@ export async function criarSessao(contaId: number) {
   (await cookies()).set(COOKIE, `${payload}.${assinar(payload)}`, {
     httpOnly: true,
     sameSite: "lax",
-    secure: cookieSeguro(),
+    secure: await cookieSeguro(),
     path: "/",
     maxAge: SESSAO_MAX_SEGUNDOS,
   });

@@ -130,7 +130,7 @@ scripts/criar-admin.ts email@exemplo.com "Nome Sobrenome"`. Registro da instala�
 | `APP_URL` | Endereço público deste app, para o link dos cartões: `https://nucleos.movimentocampista.com.br`. Sem ele, usa o endereço de quem está acessando. |
 | `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | Opcional: "Entrar com Microsoft". Pode ser o mesmo aplicativo do Entra do Quadrante. |
 | `ENTRA_REDIRECT_URI` | `https://nucleos.movimentocampista.com.br/api/auth/microsoft/callback`, cadastrada também no aplicativo do Entra. |
-| `COOKIE_SECURE` | `false` só para testar por HTTP na rede local. |
+| `COOKIE_SECURE` | Normalmente fica de fora: o cookie da sessão é "só HTTPS" quando o acesso vem pelo túnel (HTTPS) e comum pelo IP do servidor na rede local (`http://IP:4009`). `true` ou `false` força um dos dois. |
 
 Com Microsoft, só entra quem já tem conta ativa com o mesmo e-mail: ninguém ganha conta sozinho.
 
