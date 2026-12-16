@@ -31,7 +31,7 @@ async function acessar(formData: FormData) {
   const ficha = await fichaPelaContraSenha(missaoId, numero, texto(formData, "contraSenha"));
   if (!ficha) return { error: ERRO_ACESSO };
   limparLimite(chaveFicha);
-  if (ficha.usadaNoPapel && ficha.status === "DISPONIVEL") return { error: "Este número já foi usado numa ficha de papel. Fale com o seu núcleo." };
+  if ((ficha.usadaNoPapel || ficha.papelEm) && ficha.status === "DISPONIVEL") return { error: "Este número já foi usado numa ficha de papel. Fale com o seu núcleo." };
   return { ficha, missao };
 }
 

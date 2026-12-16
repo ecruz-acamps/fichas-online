@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 // copia a mensagem do cartão (nº, contra-senha e endereço) para colar no WhatsApp da pessoa
-async function copiar(texto: string): Promise<boolean> {
+export async function copiar(texto: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(texto);
     return true;
@@ -27,10 +27,11 @@ async function copiar(texto: string): Promise<boolean> {
   }
 }
 
-export default function CopiarCartao({ texto }: { texto: string }) {
+// usado nos cartões e na lista de fichas do núcleo (compacto)
+export default function CopiarCartao({ texto, compacto = false }: { texto: string; compacto?: boolean }) {
   const [estado, setEstado] = useState<"" | "ok" | "erro">("");
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2 print:hidden">
+    <div className={`${compacto ? "" : "mt-3 "}flex flex-wrap items-center gap-2 print:hidden`}>
       <button
         type="button"
         className="btn-primary px-3 py-1 text-xs"
@@ -42,7 +43,7 @@ export default function CopiarCartao({ texto }: { texto: string }) {
         {estado === "ok" ? "✓ Copiado" : "Copiar"}
       </button>
       <a href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer" className="btn-link text-xs">
-        Abrir no WhatsApp
+        {compacto ? "WhatsApp" : "Abrir no WhatsApp"}
       </a>
       {estado === "erro" && <span className="text-xs text-[var(--signal)]">Não deu para copiar. Use “Abrir no WhatsApp”.</span>}
     </div>

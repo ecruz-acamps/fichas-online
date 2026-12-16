@@ -60,7 +60,8 @@ export function lerParametros(p: { missao: string; nucleo: string; numero?: stri
 
 // ---------- fichas, como o núcleo vê ----------
 // DESISTIU: o nº foi liberado por desistência e ninguém preencheu de novo (o cartão continua valendo)
-// USADA_NO_PAPEL: o Quadrante já tem uma ficha de papel com este nº; o cartão não abre a ficha online
+// USADA_NO_PAPEL: ficha de papel com este nº, marcada pelo núcleo ("Ficha de papel") ou já cadastrada no Quadrante;
+// o cartão não abre a ficha online
 export const SITUACOES = ["NAO_PREENCHIDA", "AGUARDANDO", "DEVOLVIDA", "APROVADA", "DESISTIU", "USADA_NO_PAPEL"] as const;
 export type Situacao = (typeof SITUACOES)[number];
 export const ROTULO_SITUACAO: Record<Situacao, string> = {
@@ -69,7 +70,7 @@ export const ROTULO_SITUACAO: Record<Situacao, string> = {
   DEVOLVIDA: "Devolvida para correção",
   APROVADA: "Aprovada",
   DESISTIU: "Desistiu (nº liberado)",
-  USADA_NO_PAPEL: "Usada no papel",
+  USADA_NO_PAPEL: "Ficha de papel",
 };
 export const COR_SITUACAO: Record<Situacao, string> = {
   NAO_PREENCHIDA: "bg-slate-100 text-slate-700",
@@ -80,11 +81,11 @@ export const COR_SITUACAO: Record<Situacao, string> = {
   USADA_NO_PAPEL: "bg-slate-200 text-slate-800",
 };
 
-export function situacaoDaFicha(status: string, desistiu: boolean, usadaNoPapel = false): Situacao {
+export function situacaoDaFicha(status: string, desistiu: boolean, usadaNoPapel = false, papel = false): Situacao {
   if (status === "ENVIADA") return "AGUARDANDO";
   if (status === "DEVOLVIDA") return "DEVOLVIDA";
   if (status === "APROVADA") return "APROVADA";
-  if (usadaNoPapel) return "USADA_NO_PAPEL";
+  if (usadaNoPapel || papel) return "USADA_NO_PAPEL";
   return desistiu ? "DESISTIU" : "NAO_PREENCHIDA";
 }
 
@@ -123,6 +124,8 @@ export type FichaLista = {
   aprovadaEm: string | null;
   motivoDevolucao: string | null;
   envio: string | null;
+  contraSenha: string | null; // formatada (ABCD-EF23); só enquanto a ficha não foi aprovada nem virou papel
+  papelNoQuadrante: boolean; // a ficha de papel deste nº já foi cadastrada no Quadrante
 };
 
 export type ResumoNucleo = {
@@ -132,7 +135,7 @@ export type ResumoNucleo = {
   devolvidas: number;
   aprovadas: number;
   desistencias: number;
-  usadasNoPapel: number; // nºs que o Quadrante já usou em ficha de papel
+  usadasNoPapel: number; // fichas de papel (marcadas pelo núcleo ou já cadastradas no Quadrante)
   faltam: number; // cartões que ninguém preencheu
 };
 
@@ -228,6 +231,8 @@ export const ACOES = {
   sincronizou: "Sincronizou com o Quadrante",
   migrou: "Trouxe as fichas online do Quadrante",
   atualizou: "Atualizou o app",
+  papel: "Marcou ficha de papel",
+  papel_desfeito: "Desfez a ficha de papel",
   conta_criada: "Criou conta",
   conta_alterada: "Alterou conta",
   senha_redefinida: "Redefiniu a senha de uma conta",
