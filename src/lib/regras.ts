@@ -227,6 +227,7 @@ export const ACOES = {
   quadrante_recusou: "Quadrante recusou a ficha",
   sincronizou: "Sincronizou com o Quadrante",
   migrou: "Trouxe as fichas online do Quadrante",
+  atualizou: "Atualizou o app",
   conta_criada: "Criou conta",
   conta_alterada: "Alterou conta",
   senha_redefinida: "Redefiniu a senha de uma conta",

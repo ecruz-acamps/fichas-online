@@ -3,12 +3,14 @@ import { notFound } from "next/navigation";
 import { exigirNucleo } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { linkFicha } from "@/lib/link";
-import { formatarContraSenha } from "@/lib/fichaOnlineRegras";
+import { formatarContraSenha, mensagemCartao } from "@/lib/fichaOnlineRegras";
 import { registrar } from "@/lib/registro";
 import { caminhoNucleo, lerParametros, numeroFicha } from "@/lib/regras";
 import BotaoImprimir from "./BotaoImprimir";
+import CopiarCartao from "./CopiarCartao";
 
 // cartões para recortar e entregar (mesmo modelo do Quadrante): nº, contra-senha e o endereço da ficha online.
+// Cada cartão também pode ir pelo WhatsApp: "Copiar" põe a mensagem pronta na área de transferência.
 // Só os não preenchidos; dá para incluir os já preenchidos e ainda não aprovados.
 type Props = { params: Promise<{ missao: string; nucleo: string }>; searchParams: Promise<{ todos?: string }> };
 
@@ -36,7 +38,8 @@ export default async function Cartoes({ params, searchParams }: Props) {
           <Link href={caminhoNucleo(p.missaoId, p.nucleo)} className="btn-link text-sm">
             ← {p.nucleo}
           </Link>
-          <h1 className="page-title">Cartões para imprimir</h1>
+          <h1 className="page-title">Cartões</h1>
+          <p className="text-sm text-[var(--ink-soft)]/80">Imprima e recorte, ou use “Copiar” em cada cartão para mandar pelo WhatsApp da pessoa.</p>
           <p className="text-sm">
             {todos ? (
               <Link href={base} className="btn-link">Mostrar só os não preenchidos</Link>
@@ -47,7 +50,7 @@ export default async function Cartoes({ params, searchParams }: Props) {
         </div>
         <BotaoImprimir />
       </div>
-      {lista.length === 0 && <p className="text-[var(--ink-soft)]/70">Nenhum cartão para imprimir.</p>}
+      {lista.length === 0 && <p className="text-[var(--ink-soft)]/70">Nenhum cartão.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-2 print:gap-2">
         {lista.map((c) => (
           <div key={c.numero} className="break-inside-avoid rounded-lg border-2 border-dashed border-slate-400 bg-white p-4 text-slate-900">
@@ -65,6 +68,7 @@ export default async function Cartoes({ params, searchParams }: Props) {
               Preencha em: <strong>{link}</strong>
             </p>
             <p className="mt-1 text-[0.65rem] text-slate-500">Núcleo: {p.nucleo}</p>
+            <CopiarCartao texto={mensagemCartao(missao.nome, numeroFicha(c.numero), c.contraSenha, link)} />
           </div>
         ))}
       </div>

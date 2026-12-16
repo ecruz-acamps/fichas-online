@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  formatarContraSenha, gerarContraSenha, idadeEm, intervaloValido, mensagemConfirmacao,
+  formatarContraSenha, gerarContraSenha, idadeEm, intervaloValido, mensagemCartao, mensagemConfirmacao,
   normalizarContraSenha, validarFichaOnline, FICHA_ONLINE_LIBERADA,
 } from "./fichaOnlineRegras";
 
@@ -87,4 +87,13 @@ test("número liberado volta a não preenchido, sem dados da pessoa e sem mexer 
   assert.equal(FICHA_ONLINE_LIBERADA.status, "DISPONIVEL");
   assert.ok(!("contraSenha" in FICHA_ONLINE_LIBERADA));
   for (const k of ["nome", "cpf", "celular", "dados", "aprovadaEm", "envio"] as const) assert.equal(FICHA_ONLINE_LIBERADA[k], null);
+});
+
+test("mensagem do cartão para o WhatsApp tem nº, contra-senha e endereço", () => {
+  const m = mensagemCartao("25º Acampamento Sênior", "007", "ABCD-EF23", "https://nucleos.exemplo.org/ficha/sen-25");
+  assert.match(m, /^Paz e bem!/);
+  assert.match(m, /\*25º Acampamento Sênior\*/);
+  assert.match(m, /Nº da ficha: \*007\*/);
+  assert.match(m, /Contra-senha: \*ABCD-EF23\*/);
+  assert.match(m, /Preencha em: https:\/\/nucleos\.exemplo\.org\/ficha\/sen-25/);
 });

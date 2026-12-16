@@ -2,9 +2,12 @@ import Link from "next/link";
 import FaixaTribos from "../FaixaTribos";
 import { exigirConta } from "@/lib/auth";
 import { sairAction } from "@/lib/actions";
+import { quantidadeDisponivel } from "@/lib/atualizacaoSistema";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const conta = await exigirConta();
+  // versão nova no GitHub (consulta em segundo plano a cada 30 min): selo em Sistema
+  const novas = conta.admin ? quantidadeDisponivel() : 0;
   return (
     <div className="min-h-screen">
       <header className="bg-[var(--ink)] text-white print:hidden">
@@ -18,6 +21,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {conta.admin && <Link href="/missoes" className="hover:text-white">Missões</Link>}
             {conta.admin && <Link href="/contas" className="hover:text-white">Contas</Link>}
             {conta.admin && <Link href="/registro" className="hover:text-white">Registro</Link>}
+            {conta.admin && (
+              <Link href="/sistema" className="hover:text-white" title={novas ? "Há versão nova do app" : undefined}>
+                Sistema
+                {novas > 0 && <span className="ml-1 rounded-full bg-[var(--amber)] px-1.5 text-xs font-semibold text-white">{novas}</span>}
+              </Link>
+            )}
             <Link href="/minha-conta" className="hover:text-white">Minha conta</Link>
           </nav>
           <div className="ml-auto flex items-center gap-3 text-white/70">

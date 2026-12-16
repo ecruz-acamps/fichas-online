@@ -98,6 +98,13 @@ compila a versão nova ao lado (`.next-novo`) com o app no ar, aplica as migraç
 e só se houver migração) e troca. Se a versão nova não subir, volta à anterior sozinho. No servidor **reserva** da
 alta disponibilidade, o app fica instalado e parado.
 
+**Atualizar pela tela** (o jeito do dia a dia): menu **Sistema** (só administrador) › **Atualizar o app**, o mesmo
+botão do Quadrante. O app confere o GitHub a cada 30 minutos e mostra um selo em Sistema quando há versão nova.
+O `scripts/atualizar.sh` copia o banco, baixa o código, aplica as migrações com o app no ar
+(`scripts/migrar-banco.mjs`, o mesmo do Quadrante) e compila em `.next-novo`. No fim, o app troca as pastas e
+reinicia sozinho pelo pm2: fica fora do ar só alguns segundos. Se algo falhar, nada muda. O registro fica em
+`logs/atualizacao.log` e na própria tela.
+
 Variáveis opcionais: `NUCLEOS_DOMINIO` (outro endereço público), `NUCLEOS_ADMIN_EMAIL` e `NUCLEOS_ADMIN_NOME` (sem
 perguntar), `NUCLEOS_DIR`, `NUCLEOS_BRANCH`, `QUADRANTE_DIR`. Ex.:
 `curl -fsSL …/install.sh | sudo NUCLEOS_ADMIN_EMAIL=voce@exemplo.org NUCLEOS_ADMIN_NOME="Seu Nome" bash`.
@@ -130,7 +137,7 @@ scripts/criar-admin.ts email@exemplo.com "Nome Sobrenome"`. Registro da instala�
 | `APP_URL` | Endereço público deste app, para o link dos cartões: `https://nucleos.movimentocampista.com.br`. Sem ele, usa o endereço de quem está acessando. |
 | `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | Opcional: "Entrar com Microsoft". Pode ser o mesmo aplicativo do Entra do Quadrante. |
 | `ENTRA_REDIRECT_URI` | `https://nucleos.movimentocampista.com.br/api/auth/microsoft/callback`, cadastrada também no aplicativo do Entra. |
-| `COOKIE_SECURE` | `false` só para testar por HTTP na rede local. |
+| `COOKIE_SECURE` | Normalmente fica de fora: o cookie da sessão é "só HTTPS" quando o acesso vem pelo túnel (HTTPS) e comum pelo IP do servidor na rede local (`http://IP:4009`). `true` ou `false` força um dos dois. |
 
 Com Microsoft, só entra quem já tem conta ativa com o mesmo e-mail: ninguém ganha conta sozinho.
 
