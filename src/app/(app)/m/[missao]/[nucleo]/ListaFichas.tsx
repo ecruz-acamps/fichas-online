@@ -4,20 +4,24 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { fichaDePapelAction } from "@/lib/actions";
 import { mensagemCartao } from "@/lib/fichaOnlineRegras";
-import { COR_SITUACAO, filtrarFichas, numeroFicha, ROTULO_ENVIO, ROTULO_SITUACAO, SITUACOES, telefone, type FichaLista } from "@/lib/regras";
+import { COR_SITUACAO, estaNaSecretaria, filtrarFichas, numeroFicha, ROTULO_ENVIO, ROTULO_SITUACAO, SITUACOES, telefone, type FichaLista } from "@/lib/regras";
 import CopiarCartao from "./CopiarCartao";
 
 type Props = { fichas: FichaLista[]; base: string; missaoId: number; nucleo: string; missaoNome: string; link: string };
 
 // Lista do núcleo: cada linha já traz a contra-senha e o "Copiar" (mensagem pronta para o WhatsApp da pessoa), e o
 // nº ainda não preenchido pode ser marcado como "Ficha de papel" (controle do núcleo; o cartão deixa de abrir a ficha).
+// As fichas aprovadas que o Quadrante já recebeu estão com a secretaria e ficam fora da lista (dá para mostrar de novo).
 export default function ListaFichas({ fichas, base, missaoId, nucleo, missaoNome, link }: Props) {
   const [situacao, setSituacao] = useState("");
   const [busca, setBusca] = useState("");
   const [aviso, setAviso] = useState<{ ok?: string; erro?: string } | null>(null);
   const [pendente, start] = useTransition();
-  const lista = useMemo(() => filtrarFichas(fichas, situacao, busca), [fichas, situacao, busca]);
-  const conta = (s: string) => fichas.filter((f) => f.situacao === s).length;
+  const [mostrarSecretaria, setMostrarSecretaria] = useState(false);
+  const naSecretaria = useMemo(() => fichas.filter(estaNaSecretaria).length, [fichas]);
+  const visiveis = useMemo(() => (mostrarSecretaria ? fichas : fichas.filter((f) => !estaNaSecretaria(f))), [fichas, mostrarSecretaria]);
+  const lista = useMemo(() => filtrarFichas(visiveis, situacao, busca), [visiveis, situacao, busca]);
+  const conta = (s: string) => visiveis.filter((f) => f.situacao === s).length;
 
   function papel(numero: number, marcar: boolean) {
     const n = numeroFicha(numero);
@@ -36,7 +40,7 @@ export default function ListaFichas({ fichas, base, missaoId, nucleo, missaoNome
       <div className="flex flex-wrap gap-3">
         <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nº, nome ou celular" className="input max-w-xs" />
         <select value={situacao} onChange={(e) => setSituacao(e.target.value)} className="input max-w-xs">
-          <option value="">Todas as situações ({fichas.length})</option>
+          <option value="">Todas as situações ({visiveis.length})</option>
           {SITUACOES.map((s) => (
             <option key={s} value={s}>
               {ROTULO_SITUACAO[s]} ({conta(s)})
@@ -44,6 +48,16 @@ export default function ListaFichas({ fichas, base, missaoId, nucleo, missaoNome
           ))}
         </select>
       </div>
+      {naSecretaria > 0 && (
+        <p className="mt-3 text-sm text-[var(--ink-soft)]/80">
+          {mostrarSecretaria
+            ? `Mostrando também ${naSecretaria === 1 ? "a ficha aprovada que já está" : `as ${naSecretaria} fichas aprovadas que já estão`} com a secretaria (no Quadrante).`
+            : `${naSecretaria === 1 ? "1 ficha aprovada já está" : `${naSecretaria} fichas aprovadas já estão`} com a secretaria (no Quadrante) e ${naSecretaria === 1 ? "saiu" : "saíram"} desta lista.`}{" "}
+          <button type="button" onClick={() => setMostrarSecretaria((m) => !m)} className="btn-link text-sm">
+            {mostrarSecretaria ? "Esconder" : "Mostrar"}
+          </button>
+        </p>
+      )}
       {aviso && (
         <p role="status" className={`mt-3 text-sm ${aviso.erro ? "text-[var(--signal)]" : "text-[var(--success)]"}`}>
           {aviso.erro ?? aviso.ok}
@@ -113,7 +127,11 @@ export default function ListaFichas({ fichas, base, missaoId, nucleo, missaoNome
               })}
             </tbody>
           </table>
-          {lista.length === 0 && <p className="mt-3 text-sm text-[var(--ink-soft)]/70">Nenhuma ficha com esse filtro.</p>}
+          {lista.length === 0 && (
+            <p className="mt-3 text-sm text-[var(--ink-soft)]/70">
+              {visiveis.length === 0 ? "Todas as fichas deste núcleo já estão com a secretaria." : "Nenhuma ficha com esse filtro."}
+            </p>
+          )}
         </div>
       )}
     </section>

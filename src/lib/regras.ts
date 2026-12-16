@@ -96,6 +96,12 @@ export const ROTULO_ENVIO: Record<string, string> = {
   ERRO: "O Quadrante recusou",
 };
 
+// aprovada e já recebida pelo Quadrante: a ficha está com a secretaria e sai da lista do núcleo
+// (as que ainda estão na fila ou foram recusadas continuam aparecendo, porque ainda pedem atenção)
+export function estaNaSecretaria(f: Pick<FichaLista, "situacao" | "envio">) {
+  return f.situacao === "APROVADA" && f.envio === "ENVIADA";
+}
+
 // como cada número vai para o Quadrante (POST missoes/<id>/numeros): APROVADA só depois que ele recebeu a ficha
 export type SituacaoNoQuadrante = "DISPONIVEL" | "PREENCHIDA" | "APROVADA";
 export function situacaoNoQuadrante(f: { status: string; enviadaQuadranteEm: Date | null }): SituacaoNoQuadrante {
