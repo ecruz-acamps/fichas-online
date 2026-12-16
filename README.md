@@ -98,6 +98,13 @@ compila a versão nova ao lado (`.next-novo`) com o app no ar, aplica as migraç
 e só se houver migração) e troca. Se a versão nova não subir, volta à anterior sozinho. No servidor **reserva** da
 alta disponibilidade, o app fica instalado e parado.
 
+**Atualizar pela tela** (o jeito do dia a dia): menu **Sistema** (só administrador) › **Atualizar o app**, o mesmo
+botão do Quadrante. O app confere o GitHub a cada 30 minutos e mostra um selo em Sistema quando há versão nova.
+O `scripts/atualizar.sh` copia o banco, baixa o código, aplica as migrações com o app no ar
+(`scripts/migrar-banco.mjs`, o mesmo do Quadrante) e compila em `.next-novo`. No fim, o app troca as pastas e
+reinicia sozinho pelo pm2: fica fora do ar só alguns segundos. Se algo falhar, nada muda. O registro fica em
+`logs/atualizacao.log` e na própria tela.
+
 Variáveis opcionais: `NUCLEOS_DOMINIO` (outro endereço público), `NUCLEOS_ADMIN_EMAIL` e `NUCLEOS_ADMIN_NOME` (sem
 perguntar), `NUCLEOS_DIR`, `NUCLEOS_BRANCH`, `QUADRANTE_DIR`. Ex.:
 `curl -fsSL …/install.sh | sudo NUCLEOS_ADMIN_EMAIL=voce@exemplo.org NUCLEOS_ADMIN_NOME="Seu Nome" bash`.
