@@ -246,6 +246,22 @@ export function mensagemConfirmacao(nome: string, missaoNome: string): string {
   ].join("\n");
 }
 
+// cartão mandado pelo WhatsApp, no lugar do impresso: nº, contra-senha e o endereço da ficha
+export function mensagemCartao(missaoNome: string, numero: string, contraSenha: string, link: string): string {
+  return [
+    "Paz e bem! 🙏",
+    "",
+    `Aqui é do *Acampamento São Padre Pio*. Esta é a sua ficha de inscrição online do *${missaoNome}*:`,
+    "",
+    `Nº da ficha: *${numero}*`,
+    `Contra-senha: *${contraSenha}*`,
+    "",
+    `Preencha em: ${link}`,
+    "",
+    "Entre com o número e a contra-senha. Tenha à mão o seu CPF e o telefone de um responsável; a ficha também pede uma selfie.",
+  ].join("\n");
+}
+
 export function mensagemDevolucao(nome: string, missaoNome: string, motivo: string, link: string): string {
   return [
     `Paz e bem, ${primeiroNome(nome)}! 🙏`,
