@@ -1,5 +1,7 @@
 // Regras puras do app dos núcleos (sem banco nem Next). Testado em regras.test.ts.
 
+export const CAMISETAS = ["PP", "P", "M", "G", "GG", "X1", "X2", "X3", "XG", "X4"];
+
 // ---------- contas ----------
 export const normalizarEmail = (v: string) => v.trim().toLowerCase();
 export const emailValido = (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) && v.length <= 120;
@@ -56,52 +58,124 @@ export function lerParametros(p: { missao: string; nucleo: string; numero?: stri
   return { missaoId, nucleo, numero };
 }
 
-// ---------- fichas (como o Quadrante manda) ----------
-export const SITUACOES = ["NAO_PREENCHIDA", "AGUARDANDO", "DEVOLVIDA", "CONFIRMADA", "USADA_NO_PAPEL", "DESISTIU"] as const;
+// ---------- fichas, como o núcleo vê ----------
+// DESISTIU: o nº foi liberado por desistência e ninguém preencheu de novo (o cartão continua valendo)
+// USADA_NO_PAPEL: o Quadrante já tem uma ficha de papel com este nº; o cartão não abre a ficha online
+export const SITUACOES = ["NAO_PREENCHIDA", "AGUARDANDO", "DEVOLVIDA", "APROVADA", "DESISTIU", "USADA_NO_PAPEL"] as const;
 export type Situacao = (typeof SITUACOES)[number];
 export const ROTULO_SITUACAO: Record<Situacao, string> = {
   NAO_PREENCHIDA: "Não preenchida",
-  AGUARDANDO: "Aguardando conferência",
+  AGUARDANDO: "Aguardando o núcleo",
   DEVOLVIDA: "Devolvida para correção",
-  CONFIRMADA: "Confirmada",
-  USADA_NO_PAPEL: "Usada no papel",
+  APROVADA: "Aprovada",
   DESISTIU: "Desistiu (nº liberado)",
+  USADA_NO_PAPEL: "Usada no papel",
 };
 export const COR_SITUACAO: Record<Situacao, string> = {
   NAO_PREENCHIDA: "bg-slate-100 text-slate-700",
   AGUARDANDO: "bg-[var(--amber-soft)] text-[var(--amber)]",
   DEVOLVIDA: "bg-[var(--signal-soft)] text-[var(--signal)]",
-  CONFIRMADA: "bg-[var(--success-soft)] text-[var(--success)]",
-  USADA_NO_PAPEL: "bg-[var(--sky-soft)] text-[var(--sky)]",
+  APROVADA: "bg-[var(--success-soft)] text-[var(--success)]",
   DESISTIU: "bg-[var(--purple-soft)] text-[var(--purple)]",
+  USADA_NO_PAPEL: "bg-slate-200 text-slate-800",
 };
+
+export function situacaoDaFicha(status: string, desistiu: boolean, usadaNoPapel = false): Situacao {
+  if (status === "ENVIADA") return "AGUARDANDO";
+  if (status === "DEVOLVIDA") return "DEVOLVIDA";
+  if (status === "APROVADA") return "APROVADA";
+  if (usadaNoPapel) return "USADA_NO_PAPEL";
+  return desistiu ? "DESISTIU" : "NAO_PREENCHIDA";
+}
+
+// envio da ficha aprovada ao Quadrante
+export const ROTULO_ENVIO: Record<string, string> = {
+  PENDENTE: "Na fila para o Quadrante",
+  ENVIADA: "No Quadrante",
+  ERRO: "O Quadrante recusou",
+};
+
+// como cada número vai para o Quadrante (POST missoes/<id>/numeros): APROVADA só depois que ele recebeu a ficha
+export type SituacaoNoQuadrante = "DISPONIVEL" | "PREENCHIDA" | "APROVADA";
+export function situacaoNoQuadrante(f: { status: string; enviadaQuadranteEm: Date | null }): SituacaoNoQuadrante {
+  if (f.status === "DISPONIVEL") return "DISPONIVEL";
+  return f.status === "APROVADA" && f.enviadaQuadranteEm ? "APROVADA" : "PREENCHIDA";
+}
+
+// falha ao mandar a ficha: recusa do Quadrante (dados, nº de papel de outra pessoa, CPF repetido) fica em ERRO até o
+// administrador mandar de novo; falha de rede, Quadrante fora do ar, chave errada ou excesso de pedidos tenta de novo
+export function falhaDefinitiva(status: number): boolean {
+  return status === 400 || status === 404 || status === 409 || status === 422;
+}
+
+// o Quadrante liberou o nº de uma ficha aprovada: foi desistência desta pessoa se aconteceu depois da aprovação
+export function desistenciaDaFicha<T extends { desistiuEm: string | Date }>(d: T | null, aprovadaEm: Date | null): T | null {
+  if (!d || !aprovadaEm) return null;
+  return new Date(d.desistiuEm).getTime() >= aprovadaEm.getTime() ? d : null;
+}
 
 export type FichaLista = {
   numero: number;
   situacao: Situacao;
-  rotulo: string;
   nome: string | null;
   celular: string | null;
   enviadaEm: string | null;
-  confirmadaEm: string | null;
+  aprovadaEm: string | null;
   motivoDevolucao: string | null;
-  temSelfie: boolean;
-  pagamento: string | null;
-  situacaoFicha: string | null;
+  envio: string | null;
 };
 
 export type ResumoNucleo = {
-  recebidas: number;
-  preenchidas: number;
+  recebidas: number; // números (cartões) criados para o núcleo
+  preenchidas: number; // aguardando + devolvidas + aprovadas
   aguardando: number;
   devolvidas: number;
-  confirmadas: number;
-  usadasNoPapel: number;
+  aprovadas: number;
   desistencias: number;
-  faltam: number;
+  usadasNoPapel: number; // nºs que o Quadrante já usou em ficha de papel
+  faltam: number; // cartões que ninguém preencheu
 };
 
-export type Desistencia = { numero: number; nome: string; motivo: string; desistiuEm: string; desistiuPor: string };
+export function resumoDoNucleo(situacoes: Situacao[], desistencias: number): ResumoNucleo {
+  const n = (s: Situacao) => situacoes.filter((x) => x === s).length;
+  const aguardando = n("AGUARDANDO");
+  const devolvidas = n("DEVOLVIDA");
+  const aprovadas = n("APROVADA");
+  return {
+    recebidas: situacoes.length,
+    preenchidas: aguardando + devolvidas + aprovadas,
+    aguardando,
+    devolvidas,
+    aprovadas,
+    desistencias,
+    usadasNoPapel: n("USADA_NO_PAPEL"),
+    faltam: n("NAO_PREENCHIDA") + n("DESISTIU"),
+  };
+}
+
+
+// ---------- faixas ----------
+export const MAX_FAIXA = 300;
+export function erroFaixa(de: number, ate: number): string | null {
+  if (!Number.isInteger(de) || !Number.isInteger(ate) || de < 1 || ate < de) return "Informe a faixa de números (ex.: de 1 até 40).";
+  if (ate - de + 1 > MAX_FAIXA) return `No máximo ${MAX_FAIXA} fichas por vez.`;
+  if (ate > 9999) return "Número de ficha muito alto.";
+  return null;
+}
+
+// faixas contínuas de números (para mostrar "1–40, 61–70")
+export function faixasDe(numeros: number[]): [number, number][] {
+  const ord = [...new Set(numeros)].sort((a, b) => a - b);
+  const r: [number, number][] = [];
+  for (const n of ord) {
+    const ult = r[r.length - 1];
+    if (ult && n === ult[1] + 1) ult[1] = n;
+    else r.push([n, n]);
+  }
+  return r;
+}
+export const textoFaixas = (numeros: number[]) =>
+  faixasDe(numeros).map(([a, b]) => (a === b ? numeroFicha(a) : `${numeroFicha(a)}–${numeroFicha(b)}`)).join(", ") || "—";
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -142,6 +216,17 @@ export const ACOES = {
   cartoes: "Abriu os cartões para imprimir",
   contra_senha: "Trocou a contra-senha",
   desistencia: "Marcou desistência",
+  aprovou: "Aprovou a ficha",
+  devolveu: "Devolveu para correção",
+  apagou: "Apagou o preenchimento",
+  missao: "Missão",
+  faixa: "Criou faixa de fichas",
+  excluiu_numero: "Excluiu número",
+  reenviou: "Mandou de novo ao Quadrante",
+  quadrante_liberou: "Quadrante liberou o nº",
+  quadrante_recusou: "Quadrante recusou a ficha",
+  sincronizou: "Sincronizou com o Quadrante",
+  migrou: "Trouxe as fichas online do Quadrante",
   conta_criada: "Criou conta",
   conta_alterada: "Alterou conta",
   senha_redefinida: "Redefiniu a senha de uma conta",

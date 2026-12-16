@@ -15,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Link>
           <nav className="flex flex-wrap gap-4 text-white/80">
             <Link href="/" className="hover:text-white">Início</Link>
+            {conta.admin && <Link href="/missoes" className="hover:text-white">Missões</Link>}
             {conta.admin && <Link href="/contas" className="hover:text-white">Contas</Link>}
             {conta.admin && <Link href="/registro" className="hover:text-white">Registro</Link>}
             <Link href="/minha-conta" className="hover:text-white">Minha conta</Link>

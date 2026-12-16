@@ -36,10 +36,10 @@ test("endereços com núcleo acentuado ida e volta", () => {
 
 test("filtro da lista", () => {
   const f = (numero: number, situacao: FichaLista["situacao"], nome: string | null, celular: string | null = null) =>
-    ({ numero, situacao, nome, celular, rotulo: "", enviadaEm: null, confirmadaEm: null, motivoDevolucao: null, temSelfie: false, pagamento: null, situacaoFicha: null }) as FichaLista;
-  const fichas = [f(1, "NAO_PREENCHIDA", null), f(2, "AGUARDANDO", "João Araújo", "48999990000"), f(13, "CONFIRMADA", "Ana")];
+    ({ numero, situacao, nome, celular, enviadaEm: null, aprovadaEm: null, motivoDevolucao: null, envio: null }) as FichaLista;
+  const fichas = [f(1, "NAO_PREENCHIDA", null), f(2, "AGUARDANDO", "João Araújo", "48999990000"), f(13, "APROVADA", "Ana")];
   assert.deepEqual(filtrarFichas(fichas, "", "").map((x) => x.numero), [1, 2, 13]);
-  assert.deepEqual(filtrarFichas(fichas, "CONFIRMADA", "").map((x) => x.numero), [13]);
+  assert.deepEqual(filtrarFichas(fichas, "APROVADA", "").map((x) => x.numero), [13]);
   assert.deepEqual(filtrarFichas(fichas, "", "araujo").map((x) => x.numero), [2]);
   assert.deepEqual(filtrarFichas(fichas, "", "013").map((x) => x.numero), [13]);
   assert.deepEqual(filtrarFichas(fichas, "", "99999").map((x) => x.numero), [2]);
@@ -49,4 +49,39 @@ test("telefone", () => {
   assert.equal(telefone("48999990000"), "(48) 99999-0000");
   assert.equal(telefone("4833330000"), "(48) 3333-0000");
   assert.equal(telefone(null), "");
+});
+
+test("situação, resumo e faixas", async () => {
+  const { situacaoDaFicha, resumoDoNucleo, textoFaixas, erroFaixa } = await import("./regras");
+  assert.equal(situacaoDaFicha("DISPONIVEL", false), "NAO_PREENCHIDA");
+  assert.equal(situacaoDaFicha("DISPONIVEL", true), "DESISTIU");
+  assert.equal(situacaoDaFicha("ENVIADA", true), "AGUARDANDO");
+  assert.equal(situacaoDaFicha("APROVADA", false), "APROVADA");
+  assert.equal(situacaoDaFicha("DISPONIVEL", true, true), "USADA_NO_PAPEL");
+  assert.equal(situacaoDaFicha("ENVIADA", false, true), "AGUARDANDO");
+  assert.deepEqual(resumoDoNucleo(["NAO_PREENCHIDA", "DESISTIU", "AGUARDANDO", "DEVOLVIDA", "APROVADA", "APROVADA"], 3), {
+    recebidas: 6, preenchidas: 4, aguardando: 1, devolvidas: 1, aprovadas: 2, desistencias: 3, usadasNoPapel: 0, faltam: 2,
+  });
+  assert.equal(textoFaixas([3, 1, 2, 10, 11, 20]), "001–003, 010–011, 020");
+  assert.equal(textoFaixas([]), "—");
+  assert.equal(erroFaixa(1, 40), null);
+  assert.ok(erroFaixa(0, 4));
+  assert.ok(erroFaixa(5, 4));
+  assert.ok(erroFaixa(1, 400));
+});
+
+test("envio ao Quadrante: situação de cada nº, falhas e desistência", async () => {
+  const { situacaoNoQuadrante, falhaDefinitiva, desistenciaDaFicha } = await import("./regras");
+  assert.equal(situacaoNoQuadrante({ status: "DISPONIVEL", enviadaQuadranteEm: null }), "DISPONIVEL");
+  assert.equal(situacaoNoQuadrante({ status: "DEVOLVIDA", enviadaQuadranteEm: null }), "PREENCHIDA");
+  assert.equal(situacaoNoQuadrante({ status: "APROVADA", enviadaQuadranteEm: null }), "PREENCHIDA"); // ainda na fila
+  assert.equal(situacaoNoQuadrante({ status: "APROVADA", enviadaQuadranteEm: new Date() }), "APROVADA");
+  assert.equal(falhaDefinitiva(409), true);
+  assert.equal(falhaDefinitiva(400), true);
+  for (const s of [401, 429, 500, 502, 503]) assert.equal(falhaDefinitiva(s), false);
+  const aprovada = new Date("2026-12-16T11:00:00Z");
+  const d = { desistiuEm: "2026-12-20T10:00:00Z", motivo: "x" };
+  assert.equal(desistenciaDaFicha(d, aprovada), d);
+  assert.equal(desistenciaDaFicha({ ...d, desistiuEm: "2026-12-01T10:00:00Z" }, aprovada), null); // de outra pessoa, antes
+  assert.equal(desistenciaDaFicha(null, aprovada), null);
 });

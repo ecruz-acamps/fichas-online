@@ -1,57 +1,123 @@
 # Quadrante Núcleos
 
-App para os **núcleos** acompanharem as **fichas online** do acampamento, com **uma conta por pessoa**. É um sistema
-à parte do [Quadrante](https://github.com/ecruz-acamps/quadrante): roda nos mesmos servidores (porta **4009**, ao lado
-do Quadrante na 4008) e tem endereço próprio pelo túnel (ex.: `nucleos.movimentocampista.com.br`).
+App da **ficha online** do acampamento, com **uma conta por pessoa** para os núcleos. É um sistema à parte do
+[Quadrante](https://github.com/ecruz-acamps/quadrante): roda nos mesmos servidores (porta **4009**, ao lado do Quadrante
+na 4008) e tem endereço próprio pelo túnel (ex.: `nucleos.movimentocampista.com.br`).
 
-**Não guarda fichas.** Tudo vem na hora do Quadrante, pela API `/api/nucleos/v1` com chave. O banco deste app guarda só:
+**A ficha online mora aqui.** O app gera as contra-senhas, recebe o formulário público (`/ficha/<missão>`), guarda as
+fichas e as selfies, e o próprio núcleo confere e aprova. O Quadrante só fica sabendo de duas coisas:
 
-- as **contas** (nome, e-mail, senha ou login Microsoft, administrador ou não);
-- os **núcleos de cada conta** (nomes da lista do Quadrante, `src/lib/nucleos.ts` de lá);
-- o **registro** de quem fez o quê (entrar, ver ficha completa/selfie/PDF, cartões, contra-senha, desistência, contas).
+- **quantas fichas cada núcleo recebeu** (as faixas de números), para nenhuma ficha de papel usar um nº já entregue;
+- **as fichas aprovadas**, que lá viram neocampista com o mesmo nº e o PDF da ficha.
 
-## O que o núcleo faz aqui
+Depois de aprovada, desistência e correção são no Quadrante (tela Fichas).
+
+## Conversa com o Quadrante
+
+A fila (`src/lib/envio.ts`) roda logo depois de cada mudança e, de garantia, a cada 2 minutos (`src/instrumentation.ts`):
+
+- **Ficha aprovada** → `POST /api/nucleos/v1/missoes/<id>/fichas/<nº>` com os dados, a selfie e quem aprovou. Lá ela vira
+  neocampista PENDENTE com o PDF no OneDrive. Se o Quadrante estiver fora do ar, a ficha fica **Na fila** e vai sozinha
+  depois. Se ele **recusar** (nº já é ficha de papel de outra pessoa, CPF em outra ficha), a ficha fica **O Quadrante
+  recusou**, com o motivo: o administrador resolve e usa **Mandar de novo ao Quadrante**, ou registra a desistência aqui.
+- **Números** → `POST /api/nucleos/v1/missoes/<id>/numeros` com todos os números da missão, o núcleo e se já foram
+  preenchidos (sem contra-senha nem dados). A resposta traz:
+  - os nºs aprovados que o Quadrante **liberou** (desistência ou ficha excluída em Fichas): aqui o nº volta livre, com a
+    mesma contra-senha, e a desistência aparece na lista do núcleo com o motivo e quem marcou;
+  - os nºs que o Quadrante já usou em **ficha de papel**: o cartão deixa de abrir a ficha e some da impressão.
+
+## Fichas online criadas no Quadrante (migração)
+
+Missão que já tinha ficha online no Quadrante (antes do app) aparece em **Missões** com **Trazer as fichas do
+Quadrante**, no lugar de "Liberar" e das faixas (`src/lib/migracao.ts`, uma vez por missão). O Quadrante não tem mais
+o formulário público nem a conferência: até a migração, essas fichas ficam paradas lá (ninguém preenche nem confere),
+então **migre cada missão logo depois de atualizar os dois sistemas**:
+
+1. o Quadrante fecha a ficha online dele e manda as fichas, com as **mesmas contra-senhas** (os cartões já entregues
+   continuam valendo), os dados, a situação e as desistências; o app busca as selfies uma a uma;
+2. o app grava tudo de uma vez (se algo falhar, nada fica gravado e dá para repetir). Não preenchida, aguardando e
+   devolvida seguem iguais; **confirmada no Quadrante** fica aprovada e "no Quadrante" (não vai de novo). Números sem
+   núcleo no Quadrante recebem o núcleo que o administrador escolher (a confirmada usa o núcleo dela em Fichas);
+3. a ficha online fica aberta aqui se estava aberta lá (o endereço antigo do Quadrante, `/ficha/...`, sempre manda para cá);
+4. a sincronização avisa o Quadrante, que apaga as contra-senhas e os dados das fichas ainda não confirmadas.
+
+Em **Missões** aparece a hora da última sincronização (ou a falha) e o botão **Sincronizar agora**. A primeira
+sincronização de uma missão desliga, no Quadrante, a ficha online antiga dela; se a missão ainda tiver fichas online
+criadas lá, o Quadrante recusa até elas serem migradas para o app.
+
+## Como funciona
+
+1. **Administrador › Missões**: libera a missão (nome, datas, valor e PIX vêm do Quadrante), cria as **faixas** de cada
+   núcleo (ex.: ANGELINA 1 a 40) e **abre** a ficha online. Cada nº ganha uma contra-senha. Um nº que já é de outro
+   núcleo não é tomado; um nº ainda não preenchido pode ser excluído.
+2. **Núcleo › Imprimir cartões**: nº, contra-senha e endereço da ficha, para recortar e entregar.
+3. **Neocampista**: abre o endereço, digita nº e contra-senha, preenche, tira a selfie e assina. Pode voltar e
+   corrigir enquanto o núcleo não aprovou. O CPF não pode repetir na mesma missão.
+4. **Núcleo › Ficha**: confere a ficha completa, a selfie e o PDF, e **aprova** ou **devolve** com o motivo (a pessoa
+   vê o motivo ao entrar de novo; há link para avisar pelo WhatsApp). Antes da aprovação, o núcleo também troca a
+   contra-senha (perdeu o cartão) e marca **desistência**: os dados e a selfie são apagados e o nº volta livre, com a
+   mesma contra-senha.
+
+## Telas
 
 | Tela | O quê |
 |---|---|
-| **Início** | Missões com ficha online (aberta, ou com fichas e ainda não encerrada) × núcleos da conta. |
-| **Núcleo** | Resumo (recebidas, preenchidas, aguardando, devolvidas, confirmadas, faltam, usadas no papel, desistências) e a lista com nº, nome, celular, situação e pagamento, com busca e filtro por situação. Embaixo, as desistências com motivo. |
-| **Ficha** | Ficha completa: dados, vida na Igreja, saúde, responsáveis, termos, a selfie e o **PDF**. A contra-senha (enquanto não confirmada), **Trocar contra-senha** (perdeu o cartão) e **Desistiu (liberar o nº)** com motivo: o nº volta a "não preenchida" com a **mesma contra-senha**, a mesma regra da tela de Fichas online do Quadrante (antes ou depois da confirmação). |
-| **Imprimir cartões** | Nº, contra-senha e endereço da ficha online, para recortar e entregar (os não preenchidos; dá para incluir os já preenchidos). |
+| **Início** | Missões liberadas × núcleos da conta, com quantas fichas cada um tem. |
+| **Núcleo** | Resumo (recebidas, preenchidas, aguardando o núcleo, devolvidas, aprovadas, faltam, desistências) e a lista com nº, nome, celular, situação e envio ao Quadrante, com busca e filtro. Embaixo, as desistências com motivo. |
+| **Ficha** | Ficha completa, selfie, PDF, aprovar, devolver, trocar contra-senha, desistência; depois de aprovada, se já está no Quadrante (ou o motivo da recusa). |
+| **Imprimir cartões** | Os nºs não preenchidos (dá para incluir os preenchidos e ainda não aprovados). |
 | **Minha conta** | Trocar (ou criar) a própria senha. |
+| **Missões** (administrador) | Liberar missão, abrir/fechar a ficha online, criar faixas, excluir nº não preenchido, sincronizar com o Quadrante. |
 | **Contas** (administrador) | Criar contas, escolher os núcleos de cada uma, desativar, gerar nova senha provisória. |
-| **Registro** (administrador) | Os últimos 500 registros, com filtro por conta. |
-
-Continua **só no Quadrante**: criar as faixas de fichas, abrir e fechar a ficha online, conferir, confirmar e devolver.
-
-No Quadrante, cada pedido chega com o nome e o e-mail de quem fez: a desistência fica gravada como
-"Fulano (app dos núcleos)", e a troca de contra-senha, a desistência e a abertura dos cartões avisam no Discord
-(canal Mudanças no Quadrante).
+| **Registro** (administrador) | Os últimos 500 registros (entrar, ver ficha/selfie/PDF, aprovar, devolver, desistência, faixas, contas). |
 
 Uma conta só abre os núcleos que o administrador marcou: outro núcleo (pela URL, pela selfie ou pelo PDF) responde como
-página inexistente. O administrador também só vê as fichas dos núcleos marcados na própria conta.
+página inexistente. O administrador também só vê as fichas dos núcleos marcados na própria conta. O administrador pode
+ainda **apagar o preenchimento** de uma ficha não aprovada (teste ou envio por engano), sem registrar desistência.
 
 ## Instalação (no servidor do Quadrante)
 
-Precisa do Node 22 e do pm2, que o instalador do Quadrante já deixa prontos.
+Um comando, no servidor onde o Quadrante já está instalado (usa o mesmo usuário `quadrante`, o Node 22 e o pm2 dele):
 
 ```bash
-sudo -u quadrante -i
-git clone https://github.com/ecruz-acamps/fichas-online.git /opt/quadrante-nucleos
-cd /opt/quadrante-nucleos
-cp .env.example .env          # preencha (veja abaixo)
-npm ci
-npx prisma migrate deploy
-npm run build
-pm2 start ecosystem.config.cjs && pm2 save
-npm run criar-admin -- seu@email.com "Seu Nome"   # mostra a senha provisória
+curl -fsSL https://raw.githubusercontent.com/ecruz-acamps/fichas-online/main/install.sh | sudo bash
 ```
 
-1. No Quadrante, **Configurações › App dos núcleos › Gerar chave**. Cole em `QUADRANTE_CHAVE` no `.env` deste app e
-   reinicie (`pm2 restart quadrante-nucleos`).
-2. No painel da Cloudflare, no mesmo túnel do Quadrante, acrescente o endereço público
-   `nucleos.movimentocampista.com.br` → `http://localhost:4009`.
-3. Entre com o administrador, troque a senha em **Minha conta** e crie as contas em **Contas**.
+O `install.sh`:
+
+- baixa o código em `/opt/quadrante-nucleos` e cria o `.env` (segredo da sessão gerado, Quadrante em
+  `http://127.0.0.1:4008`, endereço `https://nucleos.movimentocampista.com.br`);
+- copia a chave do Quadrante (`NUCLEOS_API_CHAVE` em `/opt/quadrante/.env`) se ela já foi gerada lá e confere se o
+  Quadrante a aceita;
+- instala as dependências, cria o banco (`prisma/nucleos.db`), compila e sobe `quadrante-nucleos` no mesmo pm2 do
+  Quadrante (porta 4009, volta sozinho com o servidor);
+- pergunta o e-mail e o nome do primeiro administrador e mostra a senha provisória.
+
+**Rodar de novo atualiza**: copia o banco antes (`prisma/nucleos.db.bak-antes-deploy-*`, ficam as 5 últimas),
+compila a versão nova ao lado (`.next-novo`) com o app no ar, aplica as migrações (o app para só alguns segundos,
+e só se houver migração) e troca. Se a versão nova não subir, volta à anterior sozinho. No servidor **reserva** da
+alta disponibilidade, o app fica instalado e parado.
+
+Variáveis opcionais: `NUCLEOS_DOMINIO` (outro endereço público), `NUCLEOS_ADMIN_EMAIL` e `NUCLEOS_ADMIN_NOME` (sem
+perguntar), `NUCLEOS_DIR`, `NUCLEOS_BRANCH`, `QUADRANTE_DIR`. Ex.:
+`curl -fsSL …/install.sh | sudo NUCLEOS_ADMIN_EMAIL=voce@exemplo.org NUCLEOS_ADMIN_NOME="Seu Nome" bash`.
+
+Depois, uma vez só:
+
+1. Se o instalador avisou que falta a chave: no Quadrante, **Configurações › App dos núcleos › Gerar chave** e rode
+   o instalador de novo (ele copia a chave e reinicia o app).
+2. **Endereço público, no mesmo túnel do Quadrante** (não precisa de outro `cloudflared`): no painel da Cloudflare,
+   **Zero Trust › Networks › Tunnels ›** túnel do Quadrante **› Public Hostname › Add**, subdomínio `nucleos`,
+   domínio `movimentocampista.com.br`, serviço **HTTP** `localhost:4009`. O túnel que já está ligado passa a levar
+   esse endereço também.
+3. No Quadrante, **Configurações › App dos núcleos › Endereço do app**: `https://nucleos.movimentocampista.com.br`
+   (os cartões antigos, `/ficha/...`, passam a levar para o app).
+4. Entre com o administrador, troque a senha em **Minha conta**, crie as contas em **Contas** e, em cada missão que
+   já tinha ficha online no Quadrante, use **Missões › Trazer as fichas do Quadrante**.
+
+Outro administrador, a qualquer hora: `cd /opt/quadrante-nucleos && sudo -u quadrante ./node_modules/.bin/tsx
+scripts/criar-admin.ts email@exemplo.com "Nome Sobrenome"`. Registro da instalação:
+`/var/log/quadrante/nucleos-instalacao.log`; do app: `sudo -u quadrante pm2 logs quadrante-nucleos`.
 
 ### Variáveis (.env)
 
@@ -61,6 +127,7 @@ npm run criar-admin -- seu@email.com "Seu Nome"   # mostra a senha provisória
 | `AUTH_SECRET` | Assina os cookies de sessão (`openssl rand -hex 32`). O mesmo nos dois servidores. |
 | `QUADRANTE_URL` | Quadrante deste mesmo servidor: `http://127.0.0.1:4008`. |
 | `QUADRANTE_CHAVE` | Chave gerada no Quadrante (Configurações › App dos núcleos), `nqk_…`. |
+| `APP_URL` | Endereço público deste app, para o link dos cartões: `https://nucleos.movimentocampista.com.br`. Sem ele, usa o endereço de quem está acessando. |
 | `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | Opcional: "Entrar com Microsoft". Pode ser o mesmo aplicativo do Entra do Quadrante. |
 | `ENTRA_REDIRECT_URI` | `https://nucleos.movimentocampista.com.br/api/auth/microsoft/callback`, cadastrada também no aplicativo do Entra. |
 | `COOKIE_SECURE` | `false` só para testar por HTTP na rede local. |
@@ -69,7 +136,7 @@ Com Microsoft, só entra quem já tem conta ativa com o mesmo e-mail: ninguém g
 
 ## Alta disponibilidade
 
-O app segue o Quadrante: roda só no servidor **ativo**, e o banco das contas (`prisma/nucleos.db`, em modo WAL) entra
+O app segue o Quadrante: roda só no servidor **ativo**, e o banco (`prisma/nucleos.db`, com contas, fichas e selfies, em modo WAL) entra
 na réplica do Litestream, como o do Quadrante. **Ainda falta** ligar isso no `quadrante-ha` (repositório do
 Quadrante): acrescentar este banco ao `litestream.yml` gerado, restaurá-lo na promoção, subir/parar o
 `quadrante-nucleos` no pm2 junto com o Quadrante e copiar este `.env` para a reserva. Até lá, numa troca de servidor
@@ -82,8 +149,9 @@ npm install
 cp .env.example .env   # DATABASE_URL="file:./dev.db", AUTH_SECRET, QUADRANTE_URL do seu Quadrante de testes
 npx prisma migrate dev
 npm run dev            # http://localhost:3009
-npm test               # regras puras (src/lib/regras.test.ts)
+npm test               # regras puras (src/lib/*.test.ts)
 ```
 
 O código que fala com o Quadrante fica em `src/lib/quadrante.ts`; o lado do Quadrante, em `src/lib/nucleosApi.ts`
-(rotas) e `src/lib/nucleosApiRegras.ts` (regras) do repositório dele.
+do repositório dele. A ficha: `src/lib/fichas.ts`, `fichaOnlineRegras.ts`, `actionsFicha.ts` (formulário público) e
+`pdfFichaOnline.ts`.

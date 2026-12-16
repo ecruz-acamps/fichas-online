@@ -1,5 +1,6 @@
-// App dos núcleos: guarda só as contas, os núcleos de cada conta e o registro de quem fez o quê.
-// As fichas ficam no Quadrante e vêm pela API dele (/api/nucleos/v1), na hora.
+// App dos núcleos: dono da ficha online. Guarda as contas, os núcleos de cada conta, as missões (cópia do que vem do
+// Quadrante), as fichas com contra-senha, as selfies, as desistências e o registro de quem fez o quê.
+// O Quadrante recebe só as faixas de números de cada núcleo e as fichas aprovadas pelo núcleo.
 generator client {
   provider = "prisma-client-js"
 }
@@ -50,4 +51,94 @@ model Registro {
 
   @@index([em])
   @@index([contaId])
+}
+
+// missão do Quadrante liberada para a ficha online (o id é o mesmo de lá). Os dados vêm do Quadrante e são
+// atualizados em Missões; abrir e fechar a ficha online é daqui.
+model Missao {
+  id                Int      @id // id da missão no Quadrante
+  nome              String
+  tipo              String
+  slug              String   @unique // endereço da ficha pública (/ficha/<slug>), o mesmo apelido do Quadrante
+  dataInicio        String?
+  dataFim           String?
+  valor             Float?
+  pixChave          String?
+  contatoFinanceiro String?
+  fichaAberta       Boolean  @default(false)
+  atualizadaEm      DateTime @updatedAt
+  // última sincronização dos números com o Quadrante (src/lib/envio.ts) e a falha, se houve
+  sincronizadaEm    DateTime?
+  sincronizacaoErro String?
+  // fichas online trazidas do Quadrante (src/lib/migracao.ts): a sincronização avisa, e lá as contra-senhas são apagadas
+  migradaEm         DateTime?
+
+  fichas       Ficha[]
+  desistencias Desistencia[]
+}
+
+// uma ficha por número da missão. Nasce DISPONIVEL (só nº, núcleo e contra-senha) quando o administrador cria a faixa.
+model Ficha {
+  id          Int      @id @default(autoincrement())
+  missaoId    Int
+  numero      Int
+  nucleo      String
+  contraSenha String // não é senha de conta: vai impressa no cartão que o núcleo entrega
+  status      String   @default("DISPONIVEL") // DISPONIVEL | ENVIADA | DEVOLVIDA | APROVADA (fichaOnlineRegras.ts)
+  criadaEm    DateTime @default(now())
+
+  nome            String?
+  cpf             String?
+  celular         String?
+  dados           String? // JSON com tudo o que foi preenchido (DadosFichaOnline)
+  enviadaEm       DateTime?
+  ipEnvio         String?
+  aceiteEm        DateTime? // aceite digital dos termos
+  motivoDevolucao String?
+  aprovadaEm      DateTime?
+  aprovadaPor     String?
+
+  // o Quadrante já tem uma ficha de papel com este nº: o cartão não abre a ficha (até o nº ficar livre lá)
+  usadaNoPapel Boolean @default(false)
+
+  // envio ao Quadrante depois de aprovada (src/lib/envio.ts): PENDENTE (na fila; falha de rede tenta de novo sozinha)
+  // | ENVIADA | ERRO (o Quadrante recusou, ex.: nº de papel de outra pessoa; o administrador manda de novo)
+  envio              String?
+  envioErro          String?
+  envioTentativas    Int       @default(0)
+  enviadaQuadranteEm DateTime?
+
+  missao Missao       @relation(fields: [missaoId], references: [id])
+  selfie FichaSelfie?
+
+  @@unique([missaoId, numero])
+  @@index([missaoId, nucleo])
+  @@index([envio])
+}
+
+// selfie obrigatória (JPEG limpo, até 300 KB), em tabela à parte para as listas não carregarem a imagem
+model FichaSelfie {
+  fichaId      Int      @id
+  dados        Bytes
+  atualizadaEm DateTime @updatedAt
+
+  ficha Ficha @relation(fields: [fichaId], references: [id], onDelete: Cascade)
+}
+
+// desistência antes da aprovação (depois de aprovada, a desistência é no Quadrante). O nº volta livre.
+model Desistencia {
+  id          Int      @id @default(autoincrement())
+  missaoId    Int
+  numero      Int
+  nucleo      String
+  nome        String
+  cpf         String?
+  celular     String?
+  motivo      String
+  desistiuEm  DateTime @default(now())
+  desistiuPor String
+
+  missao Missao @relation(fields: [missaoId], references: [id], onDelete: Cascade)
+
+  @@index([missaoId, nucleo])
 }

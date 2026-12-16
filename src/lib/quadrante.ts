@@ -1,10 +1,9 @@
-// Cliente da API do Quadrante para o app dos núcleos (/api/nucleos/v1, ver src/lib/nucleosApi.ts no Quadrante).
-// Só roda no servidor: a chave (QUADRANTE_CHAVE) nunca vai para o navegador. Cada pedido leva o nome e o e-mail da
-// conta, que o Quadrante grava (desistência) e mostra nos avisos do Discord.
+// Cliente da API do Quadrante (/api/nucleos/v1). Só roda no servidor: a chave (QUADRANTE_CHAVE) nunca vai para o
+// navegador. Daqui o app busca a lista de núcleos e as missões, e manda os números de cada núcleo e as fichas aprovadas
+// (src/lib/envio.ts). O lado do Quadrante: src/lib/nucleosApi.ts do repositório dele.
 import "server-only";
-import type { Desistencia, FichaLista, ResumoNucleo, Situacao } from "./regras";
 
-type Quem = { nome: string; email: string };
+type Quem = { nome: string; email: string | null };
 export type Resposta<T> = { ok: true; dados: T } | { ok: false; erro: string; status: number };
 
 export const quadranteConfigurado = () => Boolean(process.env.QUADRANTE_URL && process.env.QUADRANTE_CHAVE);
@@ -13,7 +12,7 @@ function cabecalhos(quem: Quem | null, json: boolean): Record<string, string> {
   const h: Record<string, string> = { authorization: `Bearer ${process.env.QUADRANTE_CHAVE ?? ""}` };
   if (quem) {
     h["x-nucleos-usuario"] = encodeURIComponent(quem.nome);
-    h["x-nucleos-conta"] = encodeURIComponent(quem.email);
+    if (quem.email) h["x-nucleos-conta"] = encodeURIComponent(quem.email);
   }
   if (json) h["content-type"] = "application/json";
   return h;
@@ -52,64 +51,52 @@ export async function chamar<T>(metodo: "GET" | "POST", caminho: string, quem: Q
   return { ok: false, erro: msg ?? `O Quadrante respondeu com erro ${r.status}.`, status: r.status };
 }
 
-// selfie e PDF: repassa a resposta do Quadrante como veio (corpo binário)
-export async function binario(caminho: string, quem: Quem): Promise<Response | { erro: string; status: number }> {
-  const r = await pedir("GET", caminho, quem);
-  if (!(r instanceof Response)) return r;
-  if (!r.ok) {
-    const msg = ((await r.json().catch(() => null)) as { mensagem?: string } | null)?.mensagem;
-    return { erro: msg ?? `O Quadrante respondeu com erro ${r.status}.`, status: r.status };
-  }
-  return r;
-}
-
-const base = (missaoId: number, nucleo: string) => `/missoes/${missaoId}/nucleos/${encodeURIComponent(nucleo)}`;
-export const caminhoFichaApi = (missaoId: number, nucleo: string, numero: number) => `${base(missaoId, nucleo)}/fichas/${numero}`;
-
-// ---------- tipos das respostas ----------
-export type Missao = { id: number; nome: string; tipo: string; ano: number; dataInicio: string | null; dataFim: string | null; fichaOnlineAberta: boolean };
-export type FichasDoNucleo = {
-  missao: { id: number; nome: string; fichaOnlineAberta: boolean };
-  nucleo: string;
-  resumo: ResumoNucleo;
-  fichas: FichaLista[];
-  desistencias: Desistencia[];
-};
-export type Responsavel = { nome: string; parentesco: string; endereco: string; bairro: string; referencia: string; telefone: string };
-export type DadosFicha = {
-  nome: string; redeSocial: string | null; cep?: string | null; endereco: string; numeroEndereco: string; bairro: string; cidade: string;
-  telefoneFixo: string | null; celular: string; email: string | null; nascimento: string; altura: number | null; peso: number | null;
-  sexo: "MASCULINO" | "FEMININO"; batizado: boolean; primeiraComunhao: boolean; crismado: boolean; casouNaIgreja: boolean; segundaUniao: boolean;
-  pastoral: string | null; tomaRemedio: boolean; medicacao: { jejum: string; manha: string; meioDia: string; noite: string } | null;
-  alergiaMedicacao: string | null; restricaoMedica: string | null; vicio: string | null; parenteAmigo: string | null; quemConvidou: string | null;
-  motivo: string; camiseta: string; rg: string | null; cpf: string; responsaveis: Responsavel[];
-  aceiteSaude: boolean; aceiteLgpd: boolean; aceiteImagem: boolean; assinatura: string; termosVersao?: number;
-};
-export type FichaCompleta = {
-  numero: number;
-  situacao: Situacao;
-  rotulo: string;
-  contraSenha: string | null;
-  dados: DadosFicha | null;
-  enviadaEm: string | null;
-  aceiteEm: string | null;
-  motivoDevolucao: string | null;
-  confirmadaEm: string | null;
-  confirmadaPor: string | null;
-  temSelfie: boolean;
-  pagamento: string | null;
-  situacaoFicha: string | null;
-};
-export type Cartoes = { missao: { id: number; nome: string }; nucleo: string; link: string; cartoes: { numero: number; contraSenha: string; preenchida: boolean }[] };
-
 // ---------- chamadas ----------
+// missão como o Quadrante manda (para liberar a ficha online dela aqui)
+export type MissaoQuadrante = {
+  id: number; nome: string; tipo: string; ano: number; slug: string; dataInicio: string | null; dataFim: string | null;
+  valor: number | null; pixChave: string | null; contatoFinanceiro: string | null;
+  // fichas online ainda criadas no Quadrante (a migrar para cá); null se não há
+  fichasOnlineNoQuadrante: { total: number; preenchidas: number; semNucleo: number } | null;
+};
 export const status = () => chamar<{ ok: true; nucleos: string[] }>("GET", "/status", null);
-export const missoes = () => chamar<{ missoes: Missao[] }>("GET", "/missoes", null);
-export const fichasDoNucleo = (quem: Quem, missaoId: number, nucleo: string) => chamar<FichasDoNucleo>("GET", `${base(missaoId, nucleo)}/fichas`, quem);
-export const fichaCompleta = (quem: Quem, missaoId: number, nucleo: string, numero: number) =>
-  chamar<FichaCompleta>("GET", caminhoFichaApi(missaoId, nucleo, numero), quem);
-export const cartoes = (quem: Quem, missaoId: number, nucleo: string) => chamar<Cartoes>("GET", `${base(missaoId, nucleo)}/cartoes`, quem);
-export const trocarContraSenha = (quem: Quem, missaoId: number, nucleo: string, numero: number) =>
-  chamar<{ ok: true; numero: number; contraSenha: string }>("POST", `${caminhoFichaApi(missaoId, nucleo, numero)}/contra-senha`, quem, {});
-export const desistencia = (quem: Quem, missaoId: number, nucleo: string, numero: number, motivo: string) =>
-  chamar<{ ok: true; numero: number }>("POST", `${caminhoFichaApi(missaoId, nucleo, numero)}/desistencia`, quem, { motivo });
+export const missoes = () => chamar<{ missoes: MissaoQuadrante[] }>("GET", "/missoes", null);
+
+// números da missão (todos, de todos os núcleos); na resposta, o que o Quadrante liberou e os nºs usados no papel
+export type NumeroParaQuadrante = { numero: number; nucleo: string; situacao: "DISPONIVEL" | "PREENCHIDA" | "APROVADA" };
+export type RespostaNumeros = {
+  ok: true;
+  liberadas: { numero: number; desistencia: { motivo: string; desistiuEm: string; desistiuPor: string } | null }[];
+  usadasNoPapel: number[];
+};
+// migrada: as fichas online criadas no Quadrante já foram trazidas para cá; lá as contra-senhas e os dados são apagados
+export const enviarNumeros = (missaoId: number, numeros: NumeroParaQuadrante[], migrada = false) =>
+  chamar<RespostaNumeros>("POST", `/missoes/${missaoId}/numeros`, null, migrada ? { numeros, migrada } : { numeros });
+
+// ficha aprovada pelo núcleo: vira neocampista no Quadrante
+export type FichaParaQuadrante = {
+  nucleo: string; dados: unknown; selfie: string; enviadaEm: string; aceiteEm: string; aprovadaEm: string; ipEnvio: string | null;
+};
+export const enviarFicha = (missaoId: number, numero: number, ficha: FichaParaQuadrante, quem: Quem) =>
+  chamar<{ ok: true; numero: number; neocampistaId: number; jaRecebida: boolean }>("POST", `/missoes/${missaoId}/fichas/${numero}`, quem, ficha);
+
+// ---------- migração das fichas online criadas no Quadrante ----------
+export type FichaDoQuadrante = {
+  numero: number; nucleo: string | null; status: "DISPONIVEL" | "ENVIADA" | "DEVOLVIDA" | "CONFIRMADA"; contraSenha: string;
+  nome: string | null; cpf: string | null; celular: string | null; dados: string | null;
+  enviadaEm: string | null; ipEnvio: string | null; aceiteEm: string | null; motivoDevolucao: string | null;
+  confirmadaEm: string | null; confirmadaPor: string | null; temSelfie: boolean;
+};
+export type DesistenciaDoQuadrante = {
+  numero: number; nucleo: string; nome: string; cpf: string | null; celular: string | null; motivo: string; desistiuEm: string; desistiuPor: string;
+};
+// fecha a ficha online do Quadrante e traz tudo (sem as selfies)
+export const exportarMigracao = (missaoId: number) =>
+  chamar<{ fichas: FichaDoQuadrante[]; desistencias: DesistenciaDoQuadrante[]; fichaOnlineAberta: boolean }>("POST", `/missoes/${missaoId}/migracao`, null);
+
+export async function selfieDaMigracao(missaoId: number, numero: number): Promise<Uint8Array<ArrayBuffer> | { erro: string }> {
+  const r = await pedir("GET", `/missoes/${missaoId}/migracao/selfies/${numero}`, null);
+  if (!(r instanceof Response)) return { erro: r.erro };
+  if (!r.ok || r.headers.get("content-type") !== "image/jpeg") return { erro: `Selfie da ficha nº ${numero}: o Quadrante respondeu ${r.status}.` };
+  return new Uint8Array(await r.arrayBuffer());
+}

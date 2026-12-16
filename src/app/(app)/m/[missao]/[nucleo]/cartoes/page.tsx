@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirNucleo } from "@/lib/auth";
-import * as q from "@/lib/quadrante";
+import { db } from "@/lib/db";
+import { linkFicha } from "@/lib/link";
+import { formatarContraSenha } from "@/lib/fichaOnlineRegras";
 import { registrar } from "@/lib/registro";
 import { caminhoNucleo, lerParametros, numeroFicha } from "@/lib/regras";
 import BotaoImprimir from "./BotaoImprimir";
 
 // cartões para recortar e entregar (mesmo modelo do Quadrante): nº, contra-senha e o endereço da ficha online.
-// Só os números ainda não confirmados; "só os não preenchidos" deixa de fora quem já enviou.
+// Só os não preenchidos; dá para incluir os já preenchidos e ainda não aprovados.
 type Props = { params: Promise<{ missao: string; nucleo: string }>; searchParams: Promise<{ todos?: string }> };
 
 export default async function Cartoes({ params, searchParams }: Props) {
@@ -15,14 +17,16 @@ export default async function Cartoes({ params, searchParams }: Props) {
   if (!p) notFound();
   const conta = await exigirNucleo(p.nucleo);
   const todos = (await searchParams).todos === "1";
-  const r = await q.cartoes(conta, p.missaoId, p.nucleo);
-  if (!r.ok) {
-    if (r.status === 404) notFound();
-    return <p className="card p-4 text-sm text-[var(--signal)]">{r.erro}</p>;
-  }
+  const missao = await db.missao.findUnique({ where: { id: p.missaoId } });
+  if (!missao) notFound();
+  const fichas = await db.ficha.findMany({
+    where: { missaoId: p.missaoId, nucleo: p.nucleo, status: todos ? { in: ["DISPONIVEL", "ENVIADA", "DEVOLVIDA"] } : "DISPONIVEL", usadaNoPapel: false },
+    select: { numero: true, contraSenha: true },
+    orderBy: { numero: "asc" },
+  });
   await registrar(conta, "cartoes", { missaoId: p.missaoId, nucleo: p.nucleo });
-  const { missao, link } = r.dados;
-  const lista = r.dados.cartoes.filter((c) => todos || !c.preenchida);
+  const link = await linkFicha(missao.slug);
+  const lista = fichas.map((f) => ({ numero: f.numero, contraSenha: formatarContraSenha(f.contraSenha) }));
   const base = `${caminhoNucleo(p.missaoId, p.nucleo)}/cartoes`;
 
   return (
