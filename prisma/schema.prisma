@@ -67,6 +67,9 @@ model Missao {
   contatoFinanceiro String?
   fichaAberta       Boolean  @default(false)
   atualizadaEm      DateTime @updatedAt
+  // última sincronização dos números com o Quadrante (src/lib/envio.ts) e a falha, se houve
+  sincronizadaEm    DateTime?
+  sincronizacaoErro String?
 
   fichas       Ficha[]
   desistencias Desistencia[]
@@ -93,7 +96,11 @@ model Ficha {
   aprovadaEm      DateTime?
   aprovadaPor     String?
 
-  // envio ao Quadrante depois de aprovada: PENDENTE (na fila) | ENVIADA | ERRO (tenta de novo sozinho)
+  // o Quadrante já tem uma ficha de papel com este nº: o cartão não abre a ficha (até o nº ficar livre lá)
+  usadaNoPapel Boolean @default(false)
+
+  // envio ao Quadrante depois de aprovada (src/lib/envio.ts): PENDENTE (na fila; falha de rede tenta de novo sozinha)
+  // | ENVIADA | ERRO (o Quadrante recusou, ex.: nº de papel de outra pessoa; o administrador manda de novo)
   envio              String?
   envioErro          String?
   envioTentativas    Int       @default(0)

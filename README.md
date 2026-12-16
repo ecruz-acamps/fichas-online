@@ -10,8 +10,25 @@ fichas e as selfies, e o próprio núcleo confere e aprova. O Quadrante só fica
 - **quantas fichas cada núcleo recebeu** (as faixas de números), para nenhuma ficha de papel usar um nº já entregue;
 - **as fichas aprovadas**, que lá viram neocampista com o mesmo nº e o PDF da ficha.
 
-Depois de aprovada, desistência e correção são no Quadrante (tela Fichas). *(O envio ao Quadrante entra no passo 2:
-por enquanto a ficha aprovada fica "Na fila para o Quadrante".)*
+Depois de aprovada, desistência e correção são no Quadrante (tela Fichas).
+
+## Conversa com o Quadrante
+
+A fila (`src/lib/envio.ts`) roda logo depois de cada mudança e, de garantia, a cada 2 minutos (`src/instrumentation.ts`):
+
+- **Ficha aprovada** → `POST /api/nucleos/v1/missoes/<id>/fichas/<nº>` com os dados, a selfie e quem aprovou. Lá ela vira
+  neocampista PENDENTE com o PDF no OneDrive. Se o Quadrante estiver fora do ar, a ficha fica **Na fila** e vai sozinha
+  depois. Se ele **recusar** (nº já é ficha de papel de outra pessoa, CPF em outra ficha), a ficha fica **O Quadrante
+  recusou**, com o motivo: o administrador resolve e usa **Mandar de novo ao Quadrante**, ou registra a desistência aqui.
+- **Números** → `POST /api/nucleos/v1/missoes/<id>/numeros` com todos os números da missão, o núcleo e se já foram
+  preenchidos (sem contra-senha nem dados). A resposta traz:
+  - os nºs aprovados que o Quadrante **liberou** (desistência ou ficha excluída em Fichas): aqui o nº volta livre, com a
+    mesma contra-senha, e a desistência aparece na lista do núcleo com o motivo e quem marcou;
+  - os nºs que o Quadrante já usou em **ficha de papel**: o cartão deixa de abrir a ficha e some da impressão.
+
+Em **Missões** aparece a hora da última sincronização (ou a falha) e o botão **Sincronizar agora**. A primeira
+sincronização de uma missão desliga, no Quadrante, a ficha online antiga dela; se a missão ainda tiver fichas online
+criadas lá, o Quadrante recusa até elas serem migradas para o app.
 
 ## Como funciona
 
@@ -32,10 +49,10 @@ por enquanto a ficha aprovada fica "Na fila para o Quadrante".)*
 |---|---|
 | **Início** | Missões liberadas × núcleos da conta, com quantas fichas cada um tem. |
 | **Núcleo** | Resumo (recebidas, preenchidas, aguardando o núcleo, devolvidas, aprovadas, faltam, desistências) e a lista com nº, nome, celular, situação e envio ao Quadrante, com busca e filtro. Embaixo, as desistências com motivo. |
-| **Ficha** | Ficha completa, selfie, PDF, aprovar, devolver, trocar contra-senha, desistência. |
+| **Ficha** | Ficha completa, selfie, PDF, aprovar, devolver, trocar contra-senha, desistência; depois de aprovada, se já está no Quadrante (ou o motivo da recusa). |
 | **Imprimir cartões** | Os nºs não preenchidos (dá para incluir os preenchidos e ainda não aprovados). |
 | **Minha conta** | Trocar (ou criar) a própria senha. |
-| **Missões** (administrador) | Liberar missão, abrir/fechar a ficha online, criar faixas, excluir nº não preenchido. |
+| **Missões** (administrador) | Liberar missão, abrir/fechar a ficha online, criar faixas, excluir nº não preenchido, sincronizar com o Quadrante. |
 | **Contas** (administrador) | Criar contas, escolher os núcleos de cada uma, desativar, gerar nova senha provisória. |
 | **Registro** (administrador) | Os últimos 500 registros (entrar, ver ficha/selfie/PDF, aprovar, devolver, desistência, faixas, contas). |
 

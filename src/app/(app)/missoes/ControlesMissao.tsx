@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { abrirFichaAction, criarFaixaAction, excluirNumeroAction, liberarMissaoAction, type Estado } from "@/lib/actions";
+import { abrirFichaAction, criarFaixaAction, excluirNumeroAction, liberarMissaoAction, sincronizarAction, type Estado } from "@/lib/actions";
 import { semLimpar } from "../../semLimpar";
 
 function Mensagem({ e }: { e: Estado }) {
@@ -17,6 +17,19 @@ export function LiberarMissao({ missaoId, rotulo }: { missaoId: number; rotulo: 
     <>
       <button type="button" className="btn-link" disabled={ocupado} onClick={() => iniciar(async () => setE(await liberarMissaoAction(missaoId)))}>
         {rotulo}
+      </button>
+      <Mensagem e={e} />
+    </>
+  );
+}
+
+export function SincronizarMissao({ missaoId }: { missaoId: number }) {
+  const [e, setE] = useState<Estado>(null);
+  const [ocupado, iniciar] = useTransition();
+  return (
+    <>
+      <button type="button" className="btn-link" disabled={ocupado} onClick={() => iniciar(async () => setE(await sincronizarAction(missaoId)))}>
+        {ocupado ? "Sincronizando…" : "Sincronizar agora"}
       </button>
       <Mensagem e={e} />
     </>

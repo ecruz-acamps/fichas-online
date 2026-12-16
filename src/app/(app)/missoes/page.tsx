@@ -2,8 +2,8 @@ import { exigirAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { linkFicha } from "@/lib/link";
 import * as q from "@/lib/quadrante";
-import { textoFaixas } from "@/lib/regras";
-import { AbrirFecharFicha, ExcluirNumero, FaixaForm, LiberarMissao } from "./ControlesMissao";
+import { dataHora, textoFaixas } from "@/lib/regras";
+import { AbrirFecharFicha, ExcluirNumero, FaixaForm, LiberarMissao, SincronizarMissao } from "./ControlesMissao";
 
 // Administrador: libera a missão do Quadrante aqui, abre e fecha a ficha online e cria as faixas de fichas por núcleo.
 export default async function Missoes() {
@@ -11,7 +11,7 @@ export default async function Missoes() {
   const [locais, doQuadrante, st] = await Promise.all([db.missao.findMany({ orderBy: { id: "desc" } }), q.missoes(), q.status()]);
   const nucleos = st.ok ? st.dados.nucleos : [];
   const ids = new Set(locais.map((m) => m.id));
-  const fichas = await db.ficha.findMany({ select: { missaoId: true, nucleo: true, numero: true, status: true }, orderBy: { numero: "asc" } });
+  const fichas = await db.ficha.findMany({ select: { missaoId: true, nucleo: true, numero: true, status: true, envio: true }, orderBy: { numero: "asc" } });
 
   return (
     <div className="space-y-6">
@@ -50,6 +50,16 @@ export default async function Missoes() {
               <p className="text-sm">
                 Ficha pública: <span className="break-all font-mono text-xs">{link}</span>
               </p>
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                {m.sincronizacaoErro ? (
+                  <span className="text-[var(--signal)]">Quadrante: a última sincronização falhou ({m.sincronizacaoErro})</span>
+                ) : m.sincronizadaEm ? (
+                  <span className="text-[var(--ink-soft)]/80">Quadrante: números sincronizados em {dataHora(m.sincronizadaEm.toISOString())}</span>
+                ) : (
+                  <span className="text-[var(--ink-soft)]/80">Quadrante: ainda não sincronizado</span>
+                )}
+                <SincronizarMissao missaoId={m.id} />
+              </div>
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-[var(--ink-soft)]/70">
                   <tr>
@@ -58,6 +68,7 @@ export default async function Missoes() {
                     <th className="py-1 pr-3">Fichas</th>
                     <th className="py-1 pr-3">Preenchidas</th>
                     <th className="py-1 pr-3">Aprovadas</th>
+                    <th className="py-1 pr-3">No Quadrante</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--line)]">
@@ -70,12 +81,18 @@ export default async function Missoes() {
                         <td className="py-1.5 pr-3">{f.length}</td>
                         <td className="py-1.5 pr-3">{f.filter((x) => x.status !== "DISPONIVEL").length}</td>
                         <td className="py-1.5 pr-3">{f.filter((x) => x.status === "APROVADA").length}</td>
+                        <td className="py-1.5 pr-3">
+                          {f.filter((x) => x.envio === "ENVIADA").length}
+                          {f.some((x) => x.envio === "ERRO") && (
+                            <span className="ml-1 text-[var(--signal)]">({f.filter((x) => x.envio === "ERRO").length} recusada)</span>
+                          )}
+                        </td>
                       </tr>
                     );
                   })}
                   {porNucleo.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="py-2 text-[var(--ink-soft)]/70">Nenhuma faixa criada ainda.</td>
+                      <td colSpan={6} className="py-2 text-[var(--ink-soft)]/70">Nenhuma faixa criada ainda.</td>
                     </tr>
                   )}
                 </tbody>

@@ -9,7 +9,7 @@ export async function fichasDoNucleo(missaoId: number, nucleo: string) {
   const [fichas, desistencias] = await Promise.all([
     db.ficha.findMany({
       where: { missaoId, nucleo },
-      select: { numero: true, status: true, nome: true, celular: true, enviadaEm: true, aprovadaEm: true, motivoDevolucao: true, envio: true },
+      select: { numero: true, status: true, nome: true, celular: true, enviadaEm: true, aprovadaEm: true, motivoDevolucao: true, envio: true, usadaNoPapel: true },
       orderBy: { numero: "asc" },
     }),
     db.desistencia.findMany({ where: { missaoId, nucleo }, orderBy: { desistiuEm: "desc" } }),
@@ -17,7 +17,7 @@ export async function fichasDoNucleo(missaoId: number, nucleo: string) {
   const desistiu = new Set(desistencias.map((d) => d.numero));
   const lista: FichaLista[] = fichas.map((f) => ({
     numero: f.numero,
-    situacao: situacaoDaFicha(f.status, desistiu.has(f.numero)),
+    situacao: situacaoDaFicha(f.status, desistiu.has(f.numero), f.usadaNoPapel),
     nome: f.nome,
     celular: f.celular,
     enviadaEm: f.enviadaEm?.toISOString() ?? null,

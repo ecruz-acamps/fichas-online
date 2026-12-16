@@ -23,6 +23,7 @@ export default async function FichasDoNucleo({ params }: Props) {
     ["Faltam preencher", resumo.faltam],
     ["Desistências", resumo.desistencias, "text-[var(--purple)]"],
   ];
+  if (resumo.usadasNoPapel) cards.push(["Usadas no papel", resumo.usadasNoPapel]);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">

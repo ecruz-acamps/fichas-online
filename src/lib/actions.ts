@@ -9,6 +9,7 @@ import { contaDaSessao, criarSessao, encerrarSessao, exigirAdmin, exigirNucleo }
 import { excedeuLimite, ipDoCliente, limparLimite } from "./rateLimit";
 import { registrar } from "./registro";
 import * as q from "./quadrante";
+import { agendarEnvio, enviarFicha, sincronizarMissao } from "./envio";
 import { caminhoFicha, caminhoNucleo, erroFaixa, erroSenha, normalizarEmail, numeroFicha, senhaProvisoria, textoFaixas, validarConta } from "./regras";
 import { cpfEmOutraFicha, gerarFaixa, liberarNumero, novaContraSenha } from "./fichas";
 import { formatarContraSenha } from "./fichaOnlineRegras";
@@ -181,6 +182,7 @@ export async function aprovarAction(missaoId: number, nucleo: string, numero: nu
   });
   await registrar(r.conta, "aprovou", { missaoId, nucleo, numero, detalhe: r.ficha.nome ?? undefined });
   revalidarNucleo(missaoId, nucleo, numero);
+  agendarEnvio();
   return { ok: `Ficha nº ${numeroFicha(numero)} aprovada. Ela vai para o Quadrante.` };
 }
 
@@ -202,7 +204,10 @@ export async function desistenciaAction(missaoId: number, nucleo: string, numero
   if ("erro" in r) return { erro: r.erro };
   const { ficha, conta } = r;
   if (ficha.status === "DISPONIVEL") return { erro: "Esta ficha ainda não foi preenchida." };
-  if (ficha.status === "APROVADA") return { erro: "Esta ficha já foi aprovada e está no Quadrante: a desistência agora é marcada lá, em Fichas." };
+  // aprovada e recusada pelo Quadrante (não está lá): a desistência ainda é aqui
+  if (ficha.status === "APROVADA" && ficha.envio !== "ERRO") {
+    return { erro: "Esta ficha já foi aprovada e vai (ou já foi) para o Quadrante: a desistência agora é marcada lá, em Fichas." };
+  }
   const motivo = String(motivoBruto ?? "").trim().replace(/\s+/g, " ");
   if (motivo.length < 3) return { erro: "Escreva o motivo da desistência." };
   if (motivo.length > 500) return { erro: "O motivo pode ter no máximo 500 caracteres." };
@@ -214,6 +219,7 @@ export async function desistenciaAction(missaoId: number, nucleo: string, numero
   });
   await registrar(conta, "desistencia", { missaoId, nucleo, numero, detalhe: motivo });
   revalidarNucleo(missaoId, nucleo, numero);
+  agendarEnvio();
   return { ok: `Desistência registrada. O nº ${numeroFicha(numero)} ficou livre com a mesma contra-senha: o cartão vale para quem for no lugar.` };
 }
 
@@ -262,6 +268,7 @@ export async function criarFaixaAction(_prev: Estado, fd: FormData): Promise<Est
   const r = await gerarFaixa(missaoId, de, ate, nucleo);
   await registrar(admin, "faixa", { missaoId, nucleo, detalhe: `${numeroFicha(de)} a ${numeroFicha(ate)}: ${r.criadas} criada(s)` });
   revalidatePath("/missoes");
+  agendarEnvio();
   const partes = [`${r.criadas} ${r.criadas === 1 ? "ficha criada" : "fichas criadas"} para ${nucleo}.`];
   if (r.jaExistiam) partes.push(`${r.jaExistiam} ${r.jaExistiam === 1 ? "número já existia e ficou" : "números já existiam e ficaram"} como estava.`);
   if (r.deOutroNucleo.length) partes.push(`De outro núcleo: ${textoFaixas(r.deOutroNucleo)}.`);
@@ -277,6 +284,7 @@ export async function excluirNumeroAction(missaoId: number, numero: number): Pro
   await db.ficha.delete({ where: { id: f.id } });
   await registrar(admin, "excluiu_numero", { missaoId, nucleo: f.nucleo, numero });
   revalidatePath("/missoes");
+  agendarEnvio();
   revalidarNucleo(missaoId, f.nucleo);
   return { ok: `Nº ${numeroFicha(numero)} excluído.` };
 }
@@ -286,10 +294,40 @@ export async function apagarPreenchimentoAction(missaoId: number, numero: number
   const admin = await exigirAdmin();
   const f = await db.ficha.findUnique({ where: { missaoId_numero: { missaoId: Number(missaoId) || 0, numero: Number(numero) || 0 } } });
   if (!f) return { erro: "Número não encontrado." };
-  if (f.status === "APROVADA") return { erro: "Ficha já aprovada: está no Quadrante, e é lá que ela é excluída." };
+  if (f.status === "APROVADA" && f.envio !== "ERRO") return { erro: "Ficha já aprovada: vai (ou já foi) para o Quadrante, e é lá que ela é excluída." };
   if (f.status === "DISPONIVEL") return { erro: "Esta ficha ainda não foi preenchida." };
   await db.$transaction((tx) => liberarNumero(tx, f.missaoId, f.numero));
   await registrar(admin, "apagou", { missaoId, nucleo: f.nucleo, numero, detalhe: f.nome ?? undefined });
   revalidarNucleo(missaoId, f.nucleo, numero);
+  agendarEnvio();
   return { ok: "Preenchimento apagado. O nº voltou em branco com a mesma contra-senha." };
+}
+
+// ---------- administrador: envio ao Quadrante ----------
+// manda de novo a ficha que o Quadrante recusou (depois de resolver lá, ex.: o nº de papel)
+export async function reenviarAction(missaoId: number, numero: number): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const f = await db.ficha.findUnique({ where: { missaoId_numero: { missaoId: Number(missaoId) || 0, numero: Number(numero) || 0 } } });
+  if (!f || f.status !== "APROVADA") return { erro: "Ficha aprovada não encontrada." };
+  if (f.envio === "ENVIADA") return { erro: "Esta ficha já está no Quadrante." };
+  await registrar(admin, "reenviou", { missaoId: f.missaoId, nucleo: f.nucleo, numero: f.numero });
+  const r = await enviarFicha(f.id);
+  revalidarNucleo(f.missaoId, f.nucleo, f.numero);
+  if (r.ok) {
+    agendarEnvio();
+    return { ok: "Ficha recebida pelo Quadrante." };
+  }
+  return { erro: r.definitiva ? `O Quadrante recusou de novo: ${r.erro}` : `${r.erro} Ela continua na fila e vai sozinha quando o Quadrante responder.` };
+}
+
+export async function sincronizarAction(missaoId: number): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const m = await db.missao.findUnique({ where: { id: Number(missaoId) || 0 }, select: { id: true, nome: true } });
+  if (!m) return { erro: "Missão não encontrada." };
+  const r = await sincronizarMissao(m.id);
+  await registrar(admin, "sincronizou", { missaoId: m.id, detalhe: r.ok ? `${r.liberadas} nº(s) liberado(s) pelo Quadrante` : r.erro });
+  revalidatePath("/missoes");
+  revalidatePath("/m", "layout");
+  if (!r.ok) return { erro: r.erro };
+  return { ok: r.liberadas ? `Sincronizado. ${r.liberadas} nº(s) liberado(s) pelo Quadrante.` : "Sincronizado com o Quadrante." };
 }

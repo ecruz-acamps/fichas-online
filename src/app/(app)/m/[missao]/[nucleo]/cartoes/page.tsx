@@ -20,7 +20,7 @@ export default async function Cartoes({ params, searchParams }: Props) {
   const missao = await db.missao.findUnique({ where: { id: p.missaoId } });
   if (!missao) notFound();
   const fichas = await db.ficha.findMany({
-    where: { missaoId: p.missaoId, nucleo: p.nucleo, status: todos ? { in: ["DISPONIVEL", "ENVIADA", "DEVOLVIDA"] } : "DISPONIVEL" },
+    where: { missaoId: p.missaoId, nucleo: p.nucleo, status: todos ? { in: ["DISPONIVEL", "ENVIADA", "DEVOLVIDA"] } : "DISPONIVEL", usadaNoPapel: false },
     select: { numero: true, contraSenha: true },
     orderBy: { numero: "asc" },
   });

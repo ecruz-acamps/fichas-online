@@ -2,6 +2,7 @@
 
 // Ficha pública (/ficha/[slug]): o neocampista entra com o nº da ficha e a contra-senha do cartão e preenche.
 import { revalidatePath } from "next/cache";
+import { agendarEnvio } from "./envio";
 import { db } from "./db";
 import { excedeuLimite, ipDoCliente, limparLimite } from "./rateLimit";
 import { lerSelfie } from "./selfie";
@@ -30,6 +31,7 @@ async function acessar(formData: FormData) {
   const ficha = await fichaPelaContraSenha(missaoId, numero, texto(formData, "contraSenha"));
   if (!ficha) return { error: ERRO_ACESSO };
   limparLimite(chaveFicha);
+  if (ficha.usadaNoPapel && ficha.status === "DISPONIVEL") return { error: "Este número já foi usado numa ficha de papel. Fale com o seu núcleo." };
   return { ficha, missao };
 }
 
@@ -99,5 +101,6 @@ export async function enviarFichaOnline(_prev: unknown, formData: FormData): Pro
     });
   });
   revalidatePath("/m", "layout");
+  agendarEnvio();
   return { ok: true, nome: d.nome };
 }

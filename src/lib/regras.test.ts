@@ -57,8 +57,10 @@ test("situação, resumo e faixas", async () => {
   assert.equal(situacaoDaFicha("DISPONIVEL", true), "DESISTIU");
   assert.equal(situacaoDaFicha("ENVIADA", true), "AGUARDANDO");
   assert.equal(situacaoDaFicha("APROVADA", false), "APROVADA");
+  assert.equal(situacaoDaFicha("DISPONIVEL", true, true), "USADA_NO_PAPEL");
+  assert.equal(situacaoDaFicha("ENVIADA", false, true), "AGUARDANDO");
   assert.deepEqual(resumoDoNucleo(["NAO_PREENCHIDA", "DESISTIU", "AGUARDANDO", "DEVOLVIDA", "APROVADA", "APROVADA"], 3), {
-    recebidas: 6, preenchidas: 4, aguardando: 1, devolvidas: 1, aprovadas: 2, desistencias: 3, faltam: 2,
+    recebidas: 6, preenchidas: 4, aguardando: 1, devolvidas: 1, aprovadas: 2, desistencias: 3, usadasNoPapel: 0, faltam: 2,
   });
   assert.equal(textoFaixas([3, 1, 2, 10, 11, 20]), "001–003, 010–011, 020");
   assert.equal(textoFaixas([]), "—");
@@ -66,4 +68,20 @@ test("situação, resumo e faixas", async () => {
   assert.ok(erroFaixa(0, 4));
   assert.ok(erroFaixa(5, 4));
   assert.ok(erroFaixa(1, 400));
+});
+
+test("envio ao Quadrante: situação de cada nº, falhas e desistência", async () => {
+  const { situacaoNoQuadrante, falhaDefinitiva, desistenciaDaFicha } = await import("./regras");
+  assert.equal(situacaoNoQuadrante({ status: "DISPONIVEL", enviadaQuadranteEm: null }), "DISPONIVEL");
+  assert.equal(situacaoNoQuadrante({ status: "DEVOLVIDA", enviadaQuadranteEm: null }), "PREENCHIDA");
+  assert.equal(situacaoNoQuadrante({ status: "APROVADA", enviadaQuadranteEm: null }), "PREENCHIDA"); // ainda na fila
+  assert.equal(situacaoNoQuadrante({ status: "APROVADA", enviadaQuadranteEm: new Date() }), "APROVADA");
+  assert.equal(falhaDefinitiva(409), true);
+  assert.equal(falhaDefinitiva(400), true);
+  for (const s of [401, 429, 500, 502, 503]) assert.equal(falhaDefinitiva(s), false);
+  const aprovada = new Date("2026-12-16T11:00:00Z");
+  const d = { desistiuEm: "2026-12-20T10:00:00Z", motivo: "x" };
+  assert.equal(desistenciaDaFicha(d, aprovada), d);
+  assert.equal(desistenciaDaFicha({ ...d, desistiuEm: "2026-12-01T10:00:00Z" }, aprovada), null); // de outra pessoa, antes
+  assert.equal(desistenciaDaFicha(null, aprovada), null);
 });

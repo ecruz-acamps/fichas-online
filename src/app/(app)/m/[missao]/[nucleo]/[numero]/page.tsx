@@ -42,7 +42,7 @@ export default async function FichaCompleta({ params }: Props) {
   if (!f || f.nucleo !== p.nucleo) notFound();
   const desistiu =
     f.status === "DISPONIVEL" && Boolean(await db.desistencia.findFirst({ where: { missaoId: p.missaoId, numero: p.numero }, select: { id: true } }));
-  const situacao = situacaoDaFicha(f.status, desistiu);
+  const situacao = situacaoDaFicha(f.status, desistiu, f.usadaNoPapel);
   const d = lerDados(f.dados);
   if (d) await registrar(conta, "viu_ficha", { missaoId: p.missaoId, nucleo: p.nucleo, numero: p.numero });
   const link = await linkFicha(f.missao.slug);
@@ -63,11 +63,15 @@ export default async function FichaCompleta({ params }: Props) {
           <p className="font-mono text-sm text-[var(--sky)]">Ficha nº {numeroFicha(f.numero)}</p>
           <h1 className="page-title">{d?.nome ?? "Ficha ainda não preenchida"}</h1>
           <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${COR_SITUACAO[situacao]}`}>{ROTULO_SITUACAO[situacao]}</span>
+          {situacao === "USADA_NO_PAPEL" && (
+            <p className="text-sm">O Quadrante já tem uma ficha de papel com este nº: o cartão não abre a ficha online.</p>
+          )}
           {f.status === "DEVOLVIDA" && f.motivoDevolucao && <p className="text-sm text-[var(--signal)]">Devolvida: {f.motivoDevolucao}</p>}
           {f.envio && (
             <p className={`text-sm ${f.envio === "ERRO" ? "text-[var(--signal)]" : ""}`}>
               {ROTULO_ENVIO[f.envio]}
               {f.envio === "ERRO" && f.envioErro ? `: ${f.envioErro}` : ""}
+              {f.envio === "PENDENTE" && f.envioErro ? ` (a última tentativa falhou: ${f.envioErro} Tenta de novo sozinho.)` : ""}
             </p>
           )}
           {d && (
@@ -91,6 +95,7 @@ export default async function FichaCompleta({ params }: Props) {
         whatsappAprovada={d ? whatsapp(mensagemConfirmacao(d.nome, f.missao.nome)) : null}
         textoDevolucao={d ? { nome: d.nome, missao: f.missao.nome, link } : null}
         celular={f.celular}
+        envio={f.envio}
       />
 
       {d && (

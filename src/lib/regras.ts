@@ -60,7 +60,8 @@ export function lerParametros(p: { missao: string; nucleo: string; numero?: stri
 
 // ---------- fichas, como o núcleo vê ----------
 // DESISTIU: o nº foi liberado por desistência e ninguém preencheu de novo (o cartão continua valendo)
-export const SITUACOES = ["NAO_PREENCHIDA", "AGUARDANDO", "DEVOLVIDA", "APROVADA", "DESISTIU"] as const;
+// USADA_NO_PAPEL: o Quadrante já tem uma ficha de papel com este nº; o cartão não abre a ficha online
+export const SITUACOES = ["NAO_PREENCHIDA", "AGUARDANDO", "DEVOLVIDA", "APROVADA", "DESISTIU", "USADA_NO_PAPEL"] as const;
 export type Situacao = (typeof SITUACOES)[number];
 export const ROTULO_SITUACAO: Record<Situacao, string> = {
   NAO_PREENCHIDA: "Não preenchida",
@@ -68,6 +69,7 @@ export const ROTULO_SITUACAO: Record<Situacao, string> = {
   DEVOLVIDA: "Devolvida para correção",
   APROVADA: "Aprovada",
   DESISTIU: "Desistiu (nº liberado)",
+  USADA_NO_PAPEL: "Usada no papel",
 };
 export const COR_SITUACAO: Record<Situacao, string> = {
   NAO_PREENCHIDA: "bg-slate-100 text-slate-700",
@@ -75,12 +77,14 @@ export const COR_SITUACAO: Record<Situacao, string> = {
   DEVOLVIDA: "bg-[var(--signal-soft)] text-[var(--signal)]",
   APROVADA: "bg-[var(--success-soft)] text-[var(--success)]",
   DESISTIU: "bg-[var(--purple-soft)] text-[var(--purple)]",
+  USADA_NO_PAPEL: "bg-slate-200 text-slate-800",
 };
 
-export function situacaoDaFicha(status: string, desistiu: boolean): Situacao {
+export function situacaoDaFicha(status: string, desistiu: boolean, usadaNoPapel = false): Situacao {
   if (status === "ENVIADA") return "AGUARDANDO";
   if (status === "DEVOLVIDA") return "DEVOLVIDA";
   if (status === "APROVADA") return "APROVADA";
+  if (usadaNoPapel) return "USADA_NO_PAPEL";
   return desistiu ? "DESISTIU" : "NAO_PREENCHIDA";
 }
 
@@ -88,8 +92,27 @@ export function situacaoDaFicha(status: string, desistiu: boolean): Situacao {
 export const ROTULO_ENVIO: Record<string, string> = {
   PENDENTE: "Na fila para o Quadrante",
   ENVIADA: "No Quadrante",
-  ERRO: "Falhou o envio ao Quadrante (tenta de novo sozinho)",
+  ERRO: "O Quadrante recusou",
 };
+
+// como cada número vai para o Quadrante (POST missoes/<id>/numeros): APROVADA só depois que ele recebeu a ficha
+export type SituacaoNoQuadrante = "DISPONIVEL" | "PREENCHIDA" | "APROVADA";
+export function situacaoNoQuadrante(f: { status: string; enviadaQuadranteEm: Date | null }): SituacaoNoQuadrante {
+  if (f.status === "DISPONIVEL") return "DISPONIVEL";
+  return f.status === "APROVADA" && f.enviadaQuadranteEm ? "APROVADA" : "PREENCHIDA";
+}
+
+// falha ao mandar a ficha: recusa do Quadrante (dados, nº de papel de outra pessoa, CPF repetido) fica em ERRO até o
+// administrador mandar de novo; falha de rede, Quadrante fora do ar, chave errada ou excesso de pedidos tenta de novo
+export function falhaDefinitiva(status: number): boolean {
+  return status === 400 || status === 404 || status === 409 || status === 422;
+}
+
+// o Quadrante liberou o nº de uma ficha aprovada: foi desistência desta pessoa se aconteceu depois da aprovação
+export function desistenciaDaFicha<T extends { desistiuEm: string | Date }>(d: T | null, aprovadaEm: Date | null): T | null {
+  if (!d || !aprovadaEm) return null;
+  return new Date(d.desistiuEm).getTime() >= aprovadaEm.getTime() ? d : null;
+}
 
 export type FichaLista = {
   numero: number;
@@ -109,6 +132,7 @@ export type ResumoNucleo = {
   devolvidas: number;
   aprovadas: number;
   desistencias: number;
+  usadasNoPapel: number; // nºs que o Quadrante já usou em ficha de papel
   faltam: number; // cartões que ninguém preencheu
 };
 
@@ -124,9 +148,11 @@ export function resumoDoNucleo(situacoes: Situacao[], desistencias: number): Res
     devolvidas,
     aprovadas,
     desistencias,
+    usadasNoPapel: n("USADA_NO_PAPEL"),
     faltam: n("NAO_PREENCHIDA") + n("DESISTIU"),
   };
 }
+
 
 // ---------- faixas ----------
 export const MAX_FAIXA = 300;
@@ -196,6 +222,10 @@ export const ACOES = {
   missao: "Missão",
   faixa: "Criou faixa de fichas",
   excluiu_numero: "Excluiu número",
+  reenviou: "Mandou de novo ao Quadrante",
+  quadrante_liberou: "Quadrante liberou o nº",
+  quadrante_recusou: "Quadrante recusou a ficha",
+  sincronizou: "Sincronizou com o Quadrante",
   conta_criada: "Criou conta",
   conta_alterada: "Alterou conta",
   senha_redefinida: "Redefiniu a senha de uma conta",

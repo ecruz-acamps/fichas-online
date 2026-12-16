@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  apagarPreenchimentoAction, aprovarAction, desistenciaAction, devolverAction, trocarContraSenhaAction, type Estado,
+  apagarPreenchimentoAction, aprovarAction, desistenciaAction, devolverAction, reenviarAction, trocarContraSenhaAction, type Estado,
 } from "@/lib/actions";
 import { mensagemDevolucao } from "@/lib/fichaOnlineRegras";
 import { numeroFicha } from "@/lib/regras";
@@ -19,6 +19,7 @@ type Props = {
   whatsappAprovada: string | null; // link do WhatsApp com a mensagem de confirmação
   textoDevolucao: { nome: string; missao: string; link: string } | null;
   celular: string | null;
+  envio: string | null; // envio ao Quadrante da ficha aprovada
 };
 
 const wa = (celular: string | null, texto: string) => (celular ? `https://wa.me/55${celular}?text=${encodeURIComponent(texto)}` : null);
@@ -31,7 +32,9 @@ export default function AcoesFicha(p: Props) {
   const [whats, setWhats] = useState<string | null>(null);
   const router = useRouter();
   const senha = estado?.contraSenha ?? p.contraSenha;
-  const preenchida = p.status === "ENVIADA" || p.status === "DEVOLVIDA";
+  // recusada pelo Quadrante: não está lá, então desistência (e apagar) ainda são aqui
+  const recusada = p.status === "APROVADA" && p.envio === "ERRO";
+  const preenchida = p.status === "ENVIADA" || p.status === "DEVOLVIDA" || recusada;
 
   const rodar = (acao: () => Promise<Estado>, depois?: (r: Estado) => void) =>
     iniciar(async () => {
@@ -156,7 +159,9 @@ export default function AcoesFicha(p: Props) {
 
       {p.status === "APROVADA" && (
         <p className="text-sm text-[var(--ink-soft)]/80">
-          Ficha aprovada. Desistência ou correção agora é no Quadrante (Fichas).
+          {recusada
+            ? "O Quadrante recusou esta ficha (veja o motivo acima). Resolva lá e mande de novo, ou registre a desistência aqui."
+            : "Ficha aprovada. Desistência ou correção agora é no Quadrante (Fichas)."}
           {p.whatsappAprovada && (
             <>
               {" "}
@@ -166,6 +171,17 @@ export default function AcoesFicha(p: Props) {
             </>
           )}
         </p>
+      )}
+
+      {p.admin && p.status === "APROVADA" && (p.envio === "ERRO" || p.envio === "PENDENTE") && (
+        <button
+          type="button"
+          className="btn-link text-sm"
+          disabled={ocupado}
+          onClick={() => rodar(() => reenviarAction(p.missaoId, p.numero))}
+        >
+          Mandar de novo ao Quadrante
+        </button>
       )}
 
       {estado?.erro && <p className="text-sm text-[var(--signal)]">{estado.erro}</p>}
