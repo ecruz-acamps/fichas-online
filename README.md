@@ -26,6 +26,19 @@ A fila (`src/lib/envio.ts`) roda logo depois de cada mudança e, de garantia, a 
     mesma contra-senha, e a desistência aparece na lista do núcleo com o motivo e quem marcou;
   - os nºs que o Quadrante já usou em **ficha de papel**: o cartão deixa de abrir a ficha e some da impressão.
 
+## Fichas online criadas no Quadrante (migração)
+
+Missão que já tinha ficha online no Quadrante (antes do app) aparece em **Missões** com **Trazer as fichas do
+Quadrante**, no lugar de "Liberar" e das faixas (`src/lib/migracao.ts`, uma vez por missão):
+
+1. o Quadrante fecha a ficha online dele e manda as fichas, com as **mesmas contra-senhas** (os cartões já entregues
+   continuam valendo), os dados, a situação e as desistências; o app busca as selfies uma a uma;
+2. o app grava tudo de uma vez (se algo falhar, nada fica gravado e dá para repetir). Não preenchida, aguardando e
+   devolvida seguem iguais; **confirmada no Quadrante** fica aprovada e "no Quadrante" (não vai de novo). Números sem
+   núcleo no Quadrante recebem o núcleo que o administrador escolher (a confirmada usa o núcleo dela em Fichas);
+3. a ficha online fica aberta aqui se estava aberta lá, e o endereço antigo do Quadrante passa a mandar para cá;
+4. a sincronização avisa o Quadrante, que apaga as contra-senhas e os dados das fichas ainda não confirmadas.
+
 Em **Missões** aparece a hora da última sincronização (ou a falha) e o botão **Sincronizar agora**. A primeira
 sincronização de uma missão desliga, no Quadrante, a ficha online antiga dela; se a missão ainda tiver fichas online
 criadas lá, o Quadrante recusa até elas serem migradas para o app.

@@ -70,6 +70,8 @@ model Missao {
   // última sincronização dos números com o Quadrante (src/lib/envio.ts) e a falha, se houve
   sincronizadaEm    DateTime?
   sincronizacaoErro String?
+  // fichas online trazidas do Quadrante (src/lib/migracao.ts): a sincronização avisa, e lá as contra-senhas são apagadas
+  migradaEm         DateTime?
 
   fichas       Ficha[]
   desistencias Desistencia[]

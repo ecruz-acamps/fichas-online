@@ -56,6 +56,8 @@ export async function chamar<T>(metodo: "GET" | "POST", caminho: string, quem: Q
 export type MissaoQuadrante = {
   id: number; nome: string; tipo: string; ano: number; slug: string; dataInicio: string | null; dataFim: string | null;
   valor: number | null; pixChave: string | null; contatoFinanceiro: string | null;
+  // fichas online ainda criadas no Quadrante (a migrar para cá); null se não há
+  fichasOnlineNoQuadrante: { total: number; preenchidas: number; semNucleo: number } | null;
 };
 export const status = () => chamar<{ ok: true; nucleos: string[] }>("GET", "/status", null);
 export const missoes = () => chamar<{ missoes: MissaoQuadrante[] }>("GET", "/missoes", null);
@@ -67,8 +69,9 @@ export type RespostaNumeros = {
   liberadas: { numero: number; desistencia: { motivo: string; desistiuEm: string; desistiuPor: string } | null }[];
   usadasNoPapel: number[];
 };
-export const enviarNumeros = (missaoId: number, numeros: NumeroParaQuadrante[]) =>
-  chamar<RespostaNumeros>("POST", `/missoes/${missaoId}/numeros`, null, { numeros });
+// migrada: as fichas online criadas no Quadrante já foram trazidas para cá; lá as contra-senhas e os dados são apagados
+export const enviarNumeros = (missaoId: number, numeros: NumeroParaQuadrante[], migrada = false) =>
+  chamar<RespostaNumeros>("POST", `/missoes/${missaoId}/numeros`, null, migrada ? { numeros, migrada } : { numeros });
 
 // ficha aprovada pelo núcleo: vira neocampista no Quadrante
 export type FichaParaQuadrante = {
@@ -76,3 +79,24 @@ export type FichaParaQuadrante = {
 };
 export const enviarFicha = (missaoId: number, numero: number, ficha: FichaParaQuadrante, quem: Quem) =>
   chamar<{ ok: true; numero: number; neocampistaId: number; jaRecebida: boolean }>("POST", `/missoes/${missaoId}/fichas/${numero}`, quem, ficha);
+
+// ---------- migração das fichas online criadas no Quadrante ----------
+export type FichaDoQuadrante = {
+  numero: number; nucleo: string | null; status: "DISPONIVEL" | "ENVIADA" | "DEVOLVIDA" | "CONFIRMADA"; contraSenha: string;
+  nome: string | null; cpf: string | null; celular: string | null; dados: string | null;
+  enviadaEm: string | null; ipEnvio: string | null; aceiteEm: string | null; motivoDevolucao: string | null;
+  confirmadaEm: string | null; confirmadaPor: string | null; temSelfie: boolean;
+};
+export type DesistenciaDoQuadrante = {
+  numero: number; nucleo: string; nome: string; cpf: string | null; celular: string | null; motivo: string; desistiuEm: string; desistiuPor: string;
+};
+// fecha a ficha online do Quadrante e traz tudo (sem as selfies)
+export const exportarMigracao = (missaoId: number) =>
+  chamar<{ fichas: FichaDoQuadrante[]; desistencias: DesistenciaDoQuadrante[]; fichaOnlineAberta: boolean }>("POST", `/missoes/${missaoId}/migracao`, null);
+
+export async function selfieDaMigracao(missaoId: number, numero: number): Promise<Uint8Array<ArrayBuffer> | { erro: string }> {
+  const r = await pedir("GET", `/missoes/${missaoId}/migracao/selfies/${numero}`, null);
+  if (!(r instanceof Response)) return { erro: r.erro };
+  if (!r.ok || r.headers.get("content-type") !== "image/jpeg") return { erro: `Selfie da ficha nº ${numero}: o Quadrante respondeu ${r.status}.` };
+  return new Uint8Array(await r.arrayBuffer());
+}

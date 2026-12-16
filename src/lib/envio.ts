@@ -58,9 +58,11 @@ export async function enviarFicha(fichaId: number): Promise<{ ok: true } | { ok:
 // ---------- 2. números ----------
 export async function sincronizarMissao(missaoId: number): Promise<{ ok: true; liberadas: number } | { ok: false; erro: string }> {
   const fichas = await db.ficha.findMany({ where: { missaoId }, select: { numero: true, nucleo: true, status: true, enviadaQuadranteEm: true } });
+  const missao = await db.missao.findUnique({ where: { id: missaoId }, select: { migradaEm: true } });
   const r = await q.enviarNumeros(
     missaoId,
     fichas.map((f) => ({ numero: f.numero, nucleo: f.nucleo, situacao: situacaoNoQuadrante(f) })),
+    Boolean(missao?.migradaEm),
   );
   if (!r.ok) {
     await db.missao.update({ where: { id: missaoId }, data: { sincronizacaoErro: r.erro.slice(0, 500) } });

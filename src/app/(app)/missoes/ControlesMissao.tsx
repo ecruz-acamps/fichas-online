@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { abrirFichaAction, criarFaixaAction, excluirNumeroAction, liberarMissaoAction, sincronizarAction, type Estado } from "@/lib/actions";
+import { abrirFichaAction, criarFaixaAction, excluirNumeroAction, liberarMissaoAction, migrarMissaoAction, sincronizarAction, type Estado } from "@/lib/actions";
 import { semLimpar } from "../../semLimpar";
 
 function Mensagem({ e }: { e: Estado }) {
@@ -20,6 +20,53 @@ export function LiberarMissao({ missaoId, rotulo }: { missaoId: number; rotulo: 
       </button>
       <Mensagem e={e} />
     </>
+  );
+}
+
+// missão com fichas online criadas no Quadrante (antes do app): traz tudo para cá, com as mesmas contra-senhas
+export function MigrarMissao({
+  missaoId, nome, resumo, nucleos,
+}: {
+  missaoId: number;
+  nome: string;
+  resumo: { total: number; preenchidas: number; semNucleo: number };
+  nucleos: string[];
+}) {
+  const [e, setE] = useState<Estado>(null);
+  const [nucleo, setNucleo] = useState("");
+  const [ocupado, iniciar] = useTransition();
+  return (
+    <div className="space-y-2 rounded border border-[var(--line)] p-3 text-sm">
+      <p>
+        O Quadrante tem <strong>{resumo.total}</strong> {resumo.total === 1 ? "ficha online" : "fichas online"} desta missão
+        ({resumo.preenchidas} já preenchida{resumo.preenchidas === 1 ? "" : "s"}). Traga para cá antes de usar o app nela: os cartões já
+        entregues continuam valendo (mesmas contra-senhas), as preenchidas vêm com os dados e a selfie, e as já confirmadas no Quadrante
+        ficam aprovadas. A ficha online do Quadrante fecha, e lá as contra-senhas são apagadas.
+      </p>
+      {resumo.semNucleo > 0 && (
+        <label className="block">
+          {resumo.semNucleo} {resumo.semNucleo === 1 ? "número não tem" : "números não têm"} núcleo no Quadrante. Núcleo deles:
+          <select value={nucleo} onChange={(ev) => setNucleo(ev.target.value)} className="input mt-1 block">
+            <option value="">Escolha</option>
+            {nucleos.map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <button
+        type="button"
+        className="btn-primary px-4 py-2 text-sm"
+        disabled={ocupado || (resumo.semNucleo > 0 && !nucleo)}
+        onClick={() => {
+          if (!confirm(`Trazer as fichas online do ${nome} do Quadrante para o app? A ficha online de lá fecha.`)) return;
+          iniciar(async () => setE(await migrarMissaoAction(missaoId, nucleo)));
+        }}
+      >
+        {ocupado ? "Trazendo…" : "Trazer as fichas do Quadrante"}
+      </button>
+      <Mensagem e={e} />
+    </div>
   );
 }
 

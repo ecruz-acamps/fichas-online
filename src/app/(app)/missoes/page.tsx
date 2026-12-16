@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { linkFicha } from "@/lib/link";
 import * as q from "@/lib/quadrante";
 import { dataHora, textoFaixas } from "@/lib/regras";
-import { AbrirFecharFicha, ExcluirNumero, FaixaForm, LiberarMissao, SincronizarMissao } from "./ControlesMissao";
+import { AbrirFecharFicha, ExcluirNumero, FaixaForm, LiberarMissao, MigrarMissao, SincronizarMissao } from "./ControlesMissao";
 
 // Administrador: libera a missão do Quadrante aqui, abre e fecha a ficha online e cria as faixas de fichas por núcleo.
 export default async function Missoes() {
@@ -24,9 +24,12 @@ export default async function Missoes() {
             {doQuadrante.dados.missoes
               .filter((m) => !ids.has(m.id))
               .map((m) => (
-                <li key={m.id} className="flex flex-wrap items-center gap-3">
-                  <span>{m.nome}</span>
-                  <LiberarMissao missaoId={m.id} rotulo="Liberar a ficha online desta missão" />
+                <li key={m.id} className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span>{m.nome}</span>
+                    {!m.fichasOnlineNoQuadrante && <LiberarMissao missaoId={m.id} rotulo="Liberar a ficha online desta missão" />}
+                  </div>
+                  {m.fichasOnlineNoQuadrante && <MigrarMissao missaoId={m.id} nome={m.nome} resumo={m.fichasOnlineNoQuadrante} nucleos={nucleos} />}
                 </li>
               ))}
           </ul>
@@ -38,6 +41,7 @@ export default async function Missoes() {
           const daMissao = fichas.filter((f) => f.missaoId === m.id);
           const porNucleo = [...new Set(daMissao.map((f) => f.nucleo))].sort((a, b) => a.localeCompare(b, "pt-BR"));
           const link = await linkFicha(m.slug);
+          const noQuadrante = doQuadrante.ok ? doQuadrante.dados.missoes.find((x) => x.id === m.id)?.fichasOnlineNoQuadrante : null;
           return (
             <section key={m.id} className="card space-y-4 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -60,6 +64,11 @@ export default async function Missoes() {
                 )}
                 <SincronizarMissao missaoId={m.id} />
               </div>
+              {m.migradaEm && (
+                <p className="text-sm text-[var(--ink-soft)]/80">
+                  Fichas online trazidas do Quadrante em {dataHora(m.migradaEm.toISOString())}, com as mesmas contra-senhas.
+                </p>
+              )}
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-[var(--ink-soft)]/70">
                   <tr>
@@ -97,7 +106,11 @@ export default async function Missoes() {
                   )}
                 </tbody>
               </table>
-              <FaixaForm missaoId={m.id} nucleos={nucleos} proximo={(daMissao.at(-1)?.numero ?? 0) + 1} />
+              {noQuadrante && daMissao.length === 0 ? (
+                <MigrarMissao missaoId={m.id} nome={m.nome} resumo={noQuadrante} nucleos={nucleos} />
+              ) : (
+                <FaixaForm missaoId={m.id} nucleos={nucleos} proximo={(daMissao.at(-1)?.numero ?? 0) + 1} />
+              )}
               <ExcluirNumero missaoId={m.id} />
             </section>
           );

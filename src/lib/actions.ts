@@ -10,6 +10,7 @@ import { excedeuLimite, ipDoCliente, limparLimite } from "./rateLimit";
 import { registrar } from "./registro";
 import * as q from "./quadrante";
 import { agendarEnvio, enviarFicha, sincronizarMissao } from "./envio";
+import { migrarMissao } from "./migracao";
 import { caminhoFicha, caminhoNucleo, erroFaixa, erroSenha, normalizarEmail, numeroFicha, senhaProvisoria, textoFaixas, validarConta } from "./regras";
 import { cpfEmOutraFicha, gerarFaixa, liberarNumero, novaContraSenha } from "./fichas";
 import { formatarContraSenha } from "./fichaOnlineRegras";
@@ -330,4 +331,13 @@ export async function sincronizarAction(missaoId: number): Promise<Estado> {
   revalidatePath("/m", "layout");
   if (!r.ok) return { erro: r.erro };
   return { ok: r.liberadas ? `Sincronizado. ${r.liberadas} nº(s) liberado(s) pelo Quadrante.` : "Sincronizado com o Quadrante." };
+}
+
+// traz as fichas online criadas no Quadrante para cá (uma vez por missão; ver migracao.ts)
+export async function migrarMissaoAction(missaoId: number, nucleoSemNucleo: string): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const r = await migrarMissao(Number(missaoId) || 0, nucleoSemNucleo.trim() || null, admin);
+  revalidatePath("/missoes");
+  revalidatePath("/", "layout");
+  return "erro" in r ? { erro: r.erro } : { ok: r.ok };
 }
