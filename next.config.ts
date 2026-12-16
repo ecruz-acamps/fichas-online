@@ -11,6 +11,14 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // O install.sh, ao atualizar, compila em outra pasta (NUCLEOS_DIST_DIR=.next-novo) enquanto o app segue no ar com a
+  // .next atual; no fim as pastas são trocadas e o app reinicia. Sem a variável, usa .next.
+  distDir: process.env.NUCLEOS_DIST_DIR || ".next",
+  // nesse build, a checagem de tipos não pode ler a .next da versão no ar (ver tsconfig.atualizacao.json)
+  typescript: { tsconfigPath: process.env.NUCLEOS_DIST_DIR ? "tsconfig.atualizacao.json" : "tsconfig.json" },
+  // No servidor quem compila é o install.sh, sem ninguém no terminal: o lembrete de atualização de segurança do Next
+  // travaria o build. Ele marca NUCLEOS_BUILD_SERVIDOR=1; no computador de desenvolvimento o lembrete continua.
+  experimental: { agentUpgrade: process.env.NUCLEOS_BUILD_SERVIDOR === "1" ? false : "security" },
   poweredByHeader: false,
   async headers() {
     return [

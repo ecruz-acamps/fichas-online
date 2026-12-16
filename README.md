@@ -77,25 +77,47 @@ ainda **apagar o preenchimento** de uma ficha não aprovada (teste ou envio por 
 
 ## Instalação (no servidor do Quadrante)
 
-Precisa do Node 22 e do pm2, que o instalador do Quadrante já deixa prontos.
+Um comando, no servidor onde o Quadrante já está instalado (usa o mesmo usuário `quadrante`, o Node 22 e o pm2 dele):
 
 ```bash
-sudo -u quadrante -i
-git clone https://github.com/ecruz-acamps/fichas-online.git /opt/quadrante-nucleos
-cd /opt/quadrante-nucleos
-cp .env.example .env          # preencha (veja abaixo)
-npm ci
-npx prisma migrate deploy
-npm run build
-pm2 start ecosystem.config.cjs && pm2 save
-npm run criar-admin -- seu@email.com "Seu Nome"   # mostra a senha provisória
+curl -fsSL https://raw.githubusercontent.com/ecruz-acamps/fichas-online/main/install.sh | sudo bash
 ```
 
-1. No Quadrante, **Configurações › App dos núcleos › Gerar chave**. Cole em `QUADRANTE_CHAVE` no `.env` deste app e
-   reinicie (`pm2 restart quadrante-nucleos`).
-2. No painel da Cloudflare, no mesmo túnel do Quadrante, acrescente o endereço público
-   `nucleos.movimentocampista.com.br` → `http://localhost:4009`.
-3. Entre com o administrador, troque a senha em **Minha conta** e crie as contas em **Contas**.
+O `install.sh`:
+
+- baixa o código em `/opt/quadrante-nucleos` e cria o `.env` (segredo da sessão gerado, Quadrante em
+  `http://127.0.0.1:4008`, endereço `https://nucleos.movimentocampista.com.br`);
+- copia a chave do Quadrante (`NUCLEOS_API_CHAVE` em `/opt/quadrante/.env`) se ela já foi gerada lá e confere se o
+  Quadrante a aceita;
+- instala as dependências, cria o banco (`prisma/nucleos.db`), compila e sobe `quadrante-nucleos` no mesmo pm2 do
+  Quadrante (porta 4009, volta sozinho com o servidor);
+- pergunta o e-mail e o nome do primeiro administrador e mostra a senha provisória.
+
+**Rodar de novo atualiza**: copia o banco antes (`prisma/nucleos.db.bak-antes-deploy-*`, ficam as 5 últimas),
+compila a versão nova ao lado (`.next-novo`) com o app no ar, aplica as migrações (o app para só alguns segundos,
+e só se houver migração) e troca. Se a versão nova não subir, volta à anterior sozinho. No servidor **reserva** da
+alta disponibilidade, o app fica instalado e parado.
+
+Variáveis opcionais: `NUCLEOS_DOMINIO` (outro endereço público), `NUCLEOS_ADMIN_EMAIL` e `NUCLEOS_ADMIN_NOME` (sem
+perguntar), `NUCLEOS_DIR`, `NUCLEOS_BRANCH`, `QUADRANTE_DIR`. Ex.:
+`curl -fsSL …/install.sh | sudo NUCLEOS_ADMIN_EMAIL=voce@exemplo.org NUCLEOS_ADMIN_NOME="Seu Nome" bash`.
+
+Depois, uma vez só:
+
+1. Se o instalador avisou que falta a chave: no Quadrante, **Configurações › App dos núcleos › Gerar chave** e rode
+   o instalador de novo (ele copia a chave e reinicia o app).
+2. **Endereço público, no mesmo túnel do Quadrante** (não precisa de outro `cloudflared`): no painel da Cloudflare,
+   **Zero Trust › Networks › Tunnels ›** túnel do Quadrante **› Public Hostname › Add**, subdomínio `nucleos`,
+   domínio `movimentocampista.com.br`, serviço **HTTP** `localhost:4009`. O túnel que já está ligado passa a levar
+   esse endereço também.
+3. No Quadrante, **Configurações › App dos núcleos › Endereço do app**: `https://nucleos.movimentocampista.com.br`
+   (os cartões antigos, `/ficha/...`, passam a levar para o app).
+4. Entre com o administrador, troque a senha em **Minha conta**, crie as contas em **Contas** e, em cada missão que
+   já tinha ficha online no Quadrante, use **Missões › Trazer as fichas do Quadrante**.
+
+Outro administrador, a qualquer hora: `cd /opt/quadrante-nucleos && sudo -u quadrante ./node_modules/.bin/tsx
+scripts/criar-admin.ts email@exemplo.com "Nome Sobrenome"`. Registro da instalação:
+`/var/log/quadrante/nucleos-instalacao.log`; do app: `sudo -u quadrante pm2 logs quadrante-nucleos`.
 
 ### Variáveis (.env)
 
