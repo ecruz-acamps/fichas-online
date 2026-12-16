@@ -1,0 +1,396 @@
+@import "tailwindcss";
+
+:root {
+  /* cores da logo oficial (Acampamento São Padre Pio) */
+  /* azul-marinho das letras — sidebar, superfícies escuras */
+  --ink: #24405e;
+  --ink-soft: #1f2a37;
+  /* azul da barraca — acento em texto, links e foco sobre fundo claro */
+  --sky: #3f6d9e;
+  --sky-soft: #e4ebf4;
+  /* branco/pérola do manto imaculado — fundo de página */
+  --paper: #f5f6fa;
+  --card: #ffffff;
+  /* amarelo do anel das tribos — acento primário (botões, destaque no menu) */
+  --brass: #e8c71d;
+  --brass-bright: #f4e031;
+  /* vermelho das línguas de fogo do Espírito Santo — alerta/cheio e toques pontuais */
+  --signal: #a4291f;
+  --line: #e6e8ee;
+  /* verde da esperança litúrgica — indicadores positivos/completos */
+  --success: #2f6b4f;
+  --success-soft: #e7f1ec;
+  /* roxo da penitência/Advento — pagamentos */
+  --purple: #5b3a7a;
+  --purple-soft: #efe9f4;
+  /* laranja — destaques */
+  --amber: #c2703a;
+  --amber-soft: #f7ece0;
+  --signal-soft: #f7e6e3;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-brass: var(--brass);
+  --color-brass-bright: var(--brass-bright);
+  --color-sky: var(--sky);
+  --color-signal: var(--signal);
+  --color-line: var(--line);
+  --color-success: var(--success);
+  --color-purple: var(--purple);
+  --color-amber: var(--amber);
+  --color-background: var(--paper);
+  --color-foreground: var(--ink-soft);
+  --font-display: var(--font-spectral);
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-family: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer components {
+  /* superfícies */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    box-shadow: 0 1px 2px rgba(26, 53, 114, 0.04);
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    padding: 1.1rem 1.25rem;
+    box-shadow: 0 1px 2px rgba(26, 53, 114, 0.04);
+    transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  }
+  .stat-card:hover {
+    border-color: #d5d9e4;
+    box-shadow: 0 6px 18px -10px rgba(26, 53, 114, 0.18);
+  }
+  .stat-card .stat-value {
+    font-family: var(--font-plex-mono), monospace;
+    font-size: 1.875rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .stat-card .stat-label {
+    font-size: 0.8rem;
+    color: #697089;
+  }
+
+  .kpi-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    padding: 1.25rem;
+    box-shadow: 0 1px 2px rgba(26, 53, 114, 0.04);
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+  .kpi-card:hover {
+    border-color: #d5d9e4;
+    box-shadow: 0 6px 18px -10px rgba(26, 53, 114, 0.18);
+  }
+  .kpi-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .kpi-value {
+    font-family: var(--font-plex-mono), monospace;
+    font-size: 2rem;
+    line-height: 1.1;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .kpi-label {
+    font-size: 0.8rem;
+    color: #697089;
+    font-weight: 500;
+  }
+  .kpi-bar-track {
+    height: 0.375rem;
+    border-radius: 999px;
+    background: #eef0f5;
+    overflow: hidden;
+  }
+  .kpi-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+  }
+
+  .horario-card {
+    border-radius: 0.875rem;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+  }
+
+  /* título de página */
+  .page-title {
+    font-family: var(--font-spectral), serif;
+    font-size: 1.875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .page-sub {
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+    color: #697089;
+  }
+
+  /* tabelas */
+  .qd-card-head {
+    background: #fff;
+    color: var(--ink);
+    padding: 0.85rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    border-bottom: 1px solid #eef0f5;
+  }
+
+  .table-shell {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    box-shadow: 0 1px 2px rgba(26, 53, 114, 0.04);
+    overflow: hidden;
+  }
+  .table-shell tbody tr {
+    border-top: 1px solid #eef0f5;
+    transition: background-color 0.15s ease;
+  }
+  .table-shell tbody tr:hover {
+    background: #fafbfd;
+  }
+  .qd-thead {
+    background: #fafbfd;
+    color: #8a92a8;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .qd-thead th {
+    font-weight: 500;
+  }
+
+  /* botões legados (usados em todo o sistema) */
+  .btn-primary {
+    background: var(--brass);
+    color: #1f2a37;
+    border-radius: 0.625rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(232, 199, 29, 0.35);
+    transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  }
+  .btn-primary:hover {
+    background: var(--brass-bright);
+    box-shadow: 0 4px 12px -4px rgba(232, 199, 29, 0.55);
+  }
+  .btn-primary:active {
+    transform: translateY(1px);
+  }
+  .btn-primary:disabled {
+    opacity: 0.5;
+  }
+
+  .btn-danger-link {
+    color: var(--signal);
+    font-weight: 500;
+    transition: opacity 0.15s ease;
+  }
+  .btn-danger-link:hover {
+    text-decoration: underline;
+  }
+  .btn-link {
+    color: var(--ink);
+    font-weight: 500;
+    transition: color 0.15s ease;
+  }
+  .btn-link:hover {
+    color: var(--sky);
+  }
+
+  .input {
+    border: 1px solid #e0e3ec;
+    border-radius: 0.625rem;
+    padding: 0.55rem 0.85rem;
+    width: 100%;
+    font-size: 0.875rem;
+    background: #fff;
+    color: var(--ink-soft);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .input::placeholder {
+    color: #9aa1b5;
+  }
+  .input:hover {
+    border-color: #c9cfdf;
+  }
+  .input:focus {
+    outline: none;
+    border-color: var(--sky);
+    box-shadow: 0 0 0 3px rgba(63, 109, 158, 0.18);
+  }
+}
+
+/* ===== Quadrante de Servos: visual SaaS (apenas apresentação) ===== */
+@layer components {
+  .qd-surface {
+    background: #fff;
+    border: 1px solid #e6e8ee;
+    border-radius: 1rem;
+    box-shadow: 0 1px 2px rgba(26, 53, 114, 0.04);
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+  .qd-surface:hover {
+    border-color: #d5d9e4;
+    box-shadow: 0 4px 16px -8px rgba(26, 53, 114, 0.14);
+  }
+
+  /* botões */
+  .qd-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 0.625rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    padding: 0.6rem 0.9rem;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .qd-btn:active {
+    transform: translateY(1px);
+  }
+  .qd-btn-ghost {
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid #e0e3ec;
+  }
+  .qd-btn-ghost:hover {
+    background: #f6f7fb;
+    border-color: #c9cfdf;
+  }
+  .qd-btn-cta {
+    background: var(--brass);
+    color: #1f2a37;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(232, 199, 29, 0.35);
+  }
+  .qd-btn-cta:hover {
+    background: var(--brass-bright);
+    box-shadow: 0 4px 12px -4px rgba(232, 199, 29, 0.55);
+  }
+  .qd-btn-soft {
+    background: #f3f5fb;
+    color: var(--ink);
+  }
+  .qd-btn-soft:hover {
+    background: #e7ebf6;
+  }
+
+  /* campos */
+  .qd-field {
+    width: 100%;
+    background: #fff;
+    border: 1px solid #e0e3ec;
+    border-radius: 0.625rem;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.875rem;
+    color: var(--ink-soft);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .qd-field::placeholder {
+    color: #9aa1b5;
+  }
+  .qd-field:hover {
+    border-color: #c9cfdf;
+  }
+  .qd-field:focus {
+    outline: none;
+    border-color: var(--sky);
+    box-shadow: 0 0 0 3px rgba(63, 109, 158, 0.18);
+  }
+
+  /* selects compactos / chips */
+  .qd-select {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    padding: 0.28rem 1.5rem 0.28rem 0.7rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 0.65rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23697089' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  }
+  .qd-select:hover:not(:disabled) {
+    border-color: rgba(26, 53, 114, 0.25);
+  }
+  .qd-select:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(63, 109, 158, 0.2);
+  }
+  .qd-select:disabled {
+    opacity: 0.55;
+  }
+
+  /* chips de função / pagamento */
+  .qd-tone-coord { background: #e8edf9; color: #24405e; }
+  .qd-tone-aux { background: #e6f1f8; color: #1f5b84; }
+  .qd-tone-apoio { background: #f3eee2; color: #7a5b17; }
+  .qd-tone-integ { background: #f1f2f6; color: #4a5168; }
+  .qd-tone-sim { background: #e7f1ec; color: #2f6b4f; }
+  .qd-tone-nao { background: #fbefe4; color: #a85a22; }
+  .qd-tone-neutro { background: #f1f2f6; color: #4a5168; }
+
+  /* expandir / recolher suave */
+  .qd-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.28s ease;
+  }
+  .qd-collapse[data-open="true"] {
+    grid-template-rows: 1fr;
+  }
+  .qd-collapse > div {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  @keyframes qd-fade-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .qd-fade-in {
+    animation: qd-fade-in 0.25s ease both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .qd-collapse, .qd-surface, .qd-btn, .qd-select, .qd-fade-in {
+      transition: none;
+      animation: none;
+    }
+  }
+}

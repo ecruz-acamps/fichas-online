@@ -1,0 +1,53 @@
+// App dos núcleos: guarda só as contas, os núcleos de cada conta e o registro de quem fez o quê.
+// As fichas ficam no Quadrante e vêm pela API dele (/api/nucleos/v1), na hora.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Conta {
+  id            Int       @id @default(autoincrement())
+  nome          String
+  email         String    @unique // sempre em minúsculas
+  senha         String? // bcrypt; null = só entra com Microsoft
+  admin         Boolean   @default(false) // administrador do app: cria contas e escolhe os núcleos de cada uma
+  ativa         Boolean   @default(true)
+  sessaoVersao  Int       @default(0) // cada login (e sair, desativar, trocar senha) invalida as sessões anteriores
+  criadaEm      DateTime  @default(now())
+  ultimoAcessoEm DateTime?
+
+  nucleos   ContaNucleo[]
+  registros Registro[]
+}
+
+// núcleos (nomes da lista do Quadrante, src/lib/nucleos.ts de lá) que a conta acompanha
+model ContaNucleo {
+  contaId Int
+  nucleo  String
+
+  conta Conta @relation(fields: [contaId], references: [id], onDelete: Cascade)
+
+  @@id([contaId, nucleo])
+}
+
+// quem fez o quê: entrar, ver ficha completa/selfie/PDF, cartões, trocar contra-senha, desistência, contas
+model Registro {
+  id        Int      @id @default(autoincrement())
+  em        DateTime @default(now())
+  contaId   Int?
+  contaNome String // guardado à parte: continua legível se a conta for apagada
+  acao      String
+  missaoId  Int?
+  nucleo    String?
+  numero    Int?
+  detalhe   String?
+
+  conta Conta? @relation(fields: [contaId], references: [id], onDelete: SetNull)
+
+  @@index([em])
+  @@index([contaId])
+}
