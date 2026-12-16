@@ -21,7 +21,9 @@ async function acessar(formData: FormData) {
   const missaoId = Number(formData.get("missaoId"));
   const numero = Number(texto(formData, "numero").replace(/\D/g, ""));
   const ip = await ipDoCliente();
-  if (excedeuLimite(`ficha:ip:${ip}`, 30, 10 * 60_000)) return { error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." };
+  // teto por IP folgado: um núcleo preenchendo junto no Wi-Fi da paróquia, ou muita gente na mesma operadora de celular
+  // (CGNAT), sai pelo mesmo IP; quem protege as contra-senhas é o limite por ficha logo abaixo (10 a cada 30 min)
+  if (excedeuLimite(`ficha:ip:${ip}`, 300, 10 * 60_000)) return { error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." };
   const missao = await db.missao.findUnique({ where: { id: missaoId || 0 }, select: { id: true, nome: true, fichaAberta: true } });
   if (!missao) return { error: "Missão não encontrada." };
   if (!missao.fichaAberta) return { error: "A ficha online está fechada no momento." };
@@ -56,7 +58,8 @@ export async function buscarCepFichaOnline(missaoId: number, txt: string): Promi
   const cep = cepDeTexto(String(txt ?? ""));
   if (!cep) return { tipo: "invalido" };
   const ip = await ipDoCliente();
-  if (excedeuLimite(`ficha:cep:${ip}`, 30, 10 * 60_000)) return { tipo: "falhou" };
+  // teto folgado pelo mesmo motivo do limite por IP em acessar()
+  if (excedeuLimite(`ficha:cep:${ip}`, 300, 10 * 60_000)) return { tipo: "falhou" };
   const missao = await db.missao.findUnique({ where: { id: Number(missaoId) || 0 }, select: { fichaAberta: true } });
   if (!missao?.fichaAberta) return { tipo: "falhou" };
   return buscarCepServicos(cep);
