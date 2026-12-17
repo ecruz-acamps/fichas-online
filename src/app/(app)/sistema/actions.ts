@@ -3,7 +3,7 @@
 import { exigirAdmin } from "@/lib/auth";
 import { registrar } from "@/lib/registro";
 import { enviarTextoWhatsapp, lerConfigWhatsapp, resumoConfigWhatsapp, salvarConfigWhatsapp, statusWhatsapp } from "@/lib/whatsapp";
-import { lerUrlServidor, numeroWhatsapp } from "@/lib/whatsappRegras";
+import { lerEnderecoOrkesio, lerInboxId, numeroWhatsapp } from "@/lib/whatsappRegras";
 import {
   aplicarAtualizacao,
   iniciarAtualizacao,
@@ -41,20 +41,22 @@ export async function aplicarAtualizacaoAction(): Promise<{ erro?: string }> {
   return {};
 }
 
-// ---------- WhatsApp (uazapi) ----------
+// ---------- WhatsApp (Orkesio) ----------
 export type EstadoWhatsapp = { ok?: string; erro?: string; resumo?: Awaited<ReturnType<typeof resumoConfigWhatsapp>> };
 
-export async function salvarWhatsappAction(dados: { url: string; token: string; ativo: boolean }): Promise<EstadoWhatsapp> {
+export async function salvarWhatsappAction(dados: { url: string; token: string; inbox: string; ativo: boolean }): Promise<EstadoWhatsapp> {
   const conta = await exigirAdmin();
-  const url = lerUrlServidor(dados.url);
+  const url = lerEnderecoOrkesio(dados.url);
   if ("erro" in url) return { erro: url.erro };
+  const inbox = lerInboxId(dados.inbox);
+  if ("erro" in inbox) return { erro: inbox.erro };
   const token = String(dados.token ?? "").trim();
-  if (token && (token.length < 8 || token.length > 300 || /\s/.test(token))) return { erro: "Token inválido: copie o token da instância no painel da uazapi." };
+  if (token && (token.length < 8 || token.length > 500 || /\s/.test(token))) return { erro: "Token inválido: copie o token da inbox no painel da Orkesio." };
   const atual = await lerConfigWhatsapp();
-  if (dados.ativo && !token && !atual.token) return { erro: "Informe o token da instância para ligar os avisos." };
-  await salvarConfigWhatsapp({ url: url.url, token: token || null, ativo: Boolean(dados.ativo) });
+  if (dados.ativo && !token && !atual.token) return { erro: "Informe o token da inbox para ligar os avisos." };
+  await salvarConfigWhatsapp({ url: url.url, token: token || null, inbox: inbox.inbox, ativo: Boolean(dados.ativo) });
   await registrar(conta, "whatsapp_config", {
-    detalhe: `${dados.ativo ? "avisos ligados" : "avisos desligados"} · ${url.url}${token ? " · token novo" : ""}`,
+    detalhe: `${dados.ativo ? "avisos ligados" : "avisos desligados"} · Orkesio ${url.url} · inbox ${inbox.inbox}${token ? " · token novo" : ""}`,
   });
   return { ok: "Configuração do WhatsApp salva.", resumo: await resumoConfigWhatsapp() };
 }

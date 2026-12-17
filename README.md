@@ -141,6 +141,25 @@ scripts/criar-admin.ts email@exemplo.com "Nome Sobrenome"`. Registro da instala�
 
 Com Microsoft, só entra quem já tem conta ativa com o mesmo e-mail: ninguém ganha conta sozinho.
 
+## WhatsApp (Orkesio)
+
+Com os avisos ligados, o app manda sozinho, pelo WhatsApp, a confirmação quando o núcleo **aprova** a ficha e a
+mensagem com o que corrigir (e o link) quando ele a **devolve**. Usa a **Orkesio** ([orkesio.com/docs](https://orkesio.com/docs/)):
+quem envia é o número conectado à inbox (pelo WhatsApp Web, no painel da Orkesio).
+
+Para ligar, o administrador vai em **Sistema › WhatsApp**:
+1. **Endereço da conta** (o subdomínio basta: `equipe`, de `equipe.orkesio.dev`), **token da inbox** e **ID da inbox**
+   (os dois no painel da Orkesio);
+2. marca **Mandar os avisos automáticos** e salva;
+3. **Testar conexão** (deve dizer "Conectado") e **Enviar teste** para um celular.
+
+O envio é `POST /messages` com os cabeçalhos `token` e `inboxid`, para `55` + DDD + celular, sem a fila da Orkesio
+(`async: false`), para a tela já saber se o WhatsApp aceitou. O endereço, o token e a inbox ficam no banco (tabela
+`Configuracao`, no backup criptografado), não no `.env`; a tela mostra só o fim do token. Se o envio falhar (inbox
+desconectada, token errado, celular sem WhatsApp, limite do WhatsApp), a aprovação vale do mesmo jeito: o coordenador
+vê o motivo e o botão de mandar pelo WhatsApp dele. O **Registro** mostra cada aviso enviado, cada falha e quem mudou a
+configuração.
+
 ## Backup
 
 O backup diário do Quadrante (03:00, `scripts/backup-to-drive.ts` dele) também copia este app, quando ele está em

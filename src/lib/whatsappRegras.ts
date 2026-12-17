@@ -1,6 +1,6 @@
-// Regras puras do envio pelo WhatsApp (uazapi), sem banco nem rede: testadas em whatsappRegras.test.ts.
+// Regras puras do envio pelo WhatsApp (Orkesio, orkesio.com/docs), sem banco nem rede: testadas em whatsappRegras.test.ts.
 
-// Celular da ficha (só dígitos, com DDD) no formato que a uazapi espera: 55 + DDD + número.
+// Celular da ficha (só dígitos, com DDD) no formato que a Orkesio espera em "to": só dígitos, com DDI (55 + DDD + número).
 // null se não der para mandar (fixo, sem DDD, número estranho).
 export function numeroWhatsapp(celular: string | null | undefined): string | null {
   const d = String(celular ?? "").replace(/\D/g, "");
@@ -10,21 +10,31 @@ export function numeroWhatsapp(celular: string | null | undefined): string | nul
   return `55${local}`;
 }
 
-// Endereço do servidor da uazapi digitado pelo administrador: só https, sem rota no fim.
-export function lerUrlServidor(bruto: string): { url: string } | { erro: string } {
-  const texto = String(bruto ?? "").trim();
-  if (!texto) return { erro: "Informe o endereço do servidor da uazapi." };
+// Endereço da conta na Orkesio: aceita só o subdomínio ("equipe", de equipe.orkesio.dev), o endereço sem https ou a
+// URL completa (com ou sem rota no fim). Fica sempre https://<host>, sem caminho.
+export function lerEnderecoOrkesio(bruto: string): { url: string } | { erro: string } {
+  let texto = String(bruto ?? "").trim().toLowerCase();
+  if (!texto) return { erro: "Informe o subdomínio da sua conta na Orkesio (ex.: equipe, de equipe.orkesio.dev)." };
+  if (/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(texto)) texto = `${texto}.orkesio.dev`;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//.test(texto)) texto = `https://${texto}`;
   let u: URL;
   try {
     u = new URL(texto);
   } catch {
-    return { erro: "Endereço inválido. Exemplo: https://suaempresa.uazapi.com" };
+    return { erro: "Endereço inválido. Exemplo: equipe ou https://equipe.orkesio.dev" };
   }
-  if (u.protocol !== "https:") return { erro: "O endereço precisa começar com https://" };
-  if (u.username || u.password || u.search || u.hash) return { erro: "Use só o endereço do servidor, sem usuário, senha ou parâmetros." };
-  // quem cola o endereço de uma rota (…/send/text, …/instance/status) fica com o servidor
-  const caminho = u.pathname.replace(/\/+(send\/text|instance\/status)\/*$/i, "").replace(/\/+$/, "");
-  return { url: `${u.origin}${caminho}` };
+  if (u.protocol !== "https:") return { erro: "O endereço precisa ser https://" };
+  if (u.username || u.password || u.search || u.hash || u.port) return { erro: "Use só o endereço da conta, sem usuário, senha, porta ou parâmetros." };
+  if (!u.hostname.includes(".")) return { erro: "Endereço inválido. Exemplo: equipe ou https://equipe.orkesio.dev" };
+  return { url: u.origin };
+}
+
+// ID da inbox (cabeçalho "inboxid"): o painel da Orkesio mostra; o GET /access/me também lista
+export function lerInboxId(bruto: string): { inbox: string } | { erro: string } {
+  const inbox = String(bruto ?? "").trim();
+  if (!inbox) return { erro: "Informe o ID da inbox (painel da Orkesio)." };
+  if (inbox.length > 120 || !/^[A-Za-z0-9_.:@-]+$/.test(inbox)) return { erro: "ID da inbox inválido: copie o ID que aparece no painel da Orkesio." };
+  return { inbox };
 }
 
 // Token guardado aparece só com o fim, na tela
@@ -33,13 +43,20 @@ export function mascararToken(token: string | null | undefined): string | null {
   return token.length <= 4 ? "••••" : `••••${token.slice(-4)}`;
 }
 
-// Mensagem de erro da uazapi (corpo JSON com "error" ou "message"), curta para a tela e o registro
-export function erroDaUazapi(status: number, corpo: unknown): string {
+// Erro da Orkesio ({"error": "<código>", "field": "...", "message": "..."}) em texto curto para a tela e o registro.
+// O código é o estável; a mensagem só complementa.
+export function erroDaOrkesio(status: number, corpo: unknown): string {
   const c = (corpo && typeof corpo === "object" ? corpo : {}) as Record<string, unknown>;
-  const msg = [c.error, c.message, (c.response as Record<string, unknown> | undefined)?.message].find((v) => typeof v === "string" && v.trim()) as
-    | string
-    | undefined;
-  if (status === 401) return "Token recusado pela uazapi. Confira o token da instância em Sistema › WhatsApp.";
-  if (status === 429) return "A uazapi pediu para esperar (muitas mensagens). Tente de novo em instantes.";
-  return `A uazapi respondeu ${status}${msg ? `: ${msg.slice(0, 200)}` : "."}`;
+  const codigo = typeof c.error === "string" ? c.error : "";
+  const msg = typeof c.message === "string" && c.message.trim() ? c.message.trim().slice(0, 200) : "";
+  const campo = typeof c.field === "string" ? c.field : "";
+  if (status === 401 || codigo === "unauthorized") return "Token recusado pela Orkesio. Confira o subdomínio e o token em Sistema › WhatsApp.";
+  if (codigo === "forbidden" || (codigo === "invalid_request" && campo === "inboxid")) return "O token não abre essa inbox. Confira o ID da inbox em Sistema › WhatsApp.";
+  if (codigo === "disconnected" || codigo === "inbox_not_paired") return "A inbox não está conectada ao WhatsApp. Conecte pelo QR Code no painel da Orkesio.";
+  if (status === 429 || codigo === "rate_limited") return "A Orkesio pediu para esperar (muitas mensagens). Tente de novo em instantes.";
+  if (codigo === "new_chat_limit") return "O WhatsApp limitou as conversas novas deste número por enquanto.";
+  if (codigo === "account_restricted") return "O WhatsApp restringiu este número por enquanto.";
+  if (codigo === "recipient_unavailable") return `Este celular não pode receber a mensagem${msg ? ` (${msg})` : ""}.`;
+  if (codigo === "invalid_request" && campo === "to") return "Celular inválido para o WhatsApp.";
+  return `A Orkesio respondeu ${status}${codigo ? ` (${codigo})` : ""}${msg ? `: ${msg}` : "."}`;
 }
