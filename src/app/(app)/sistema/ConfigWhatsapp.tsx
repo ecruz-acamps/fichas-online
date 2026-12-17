@@ -3,13 +3,14 @@
 import { useState, useTransition } from "react";
 import { mensagemTesteWhatsappAction, salvarWhatsappAction, testarWhatsappAction, type EstadoWhatsapp } from "./actions";
 
-type Resumo = { url: string | null; token: string | null; ativo: boolean; pronto: boolean };
+type Resumo = { url: string | null; token: string | null; inbox: string | null; ativo: boolean; pronto: boolean };
 
-// Sistema › WhatsApp: liga os avisos automáticos (ficha aprovada ou devolvida) pela uazapi, como na padaria.
+// Sistema › WhatsApp: liga os avisos automáticos (ficha aprovada ou devolvida) pela Orkesio (orkesio.com/docs).
 export default function ConfigWhatsapp({ inicial }: { inicial: Resumo }) {
   const [resumo, setResumo] = useState(inicial);
   const [url, setUrl] = useState(inicial.url ?? "");
   const [token, setToken] = useState("");
+  const [inbox, setInbox] = useState(inicial.inbox ?? "");
   const [ativo, setAtivo] = useState(inicial.ativo);
   const [celular, setCelular] = useState("");
   const [estado, setEstado] = useState<EstadoWhatsapp | null>(null);
@@ -29,9 +30,9 @@ export default function ConfigWhatsapp({ inicial }: { inicial: Resumo }) {
     <div className="card space-y-3 p-4">
       <p className="text-sm text-[var(--ink-soft)]/80">
         Com os avisos ligados, o app manda sozinho uma mensagem pelo WhatsApp quando o núcleo <strong>aprova</strong> a ficha (a confirmação da
-        inscrição) ou a <strong>devolve</strong> para correção (com o que corrigir e o link). Usa a <strong>uazapi</strong>, o mesmo serviço da
-        padaria: o número que envia é o celular conectado à instância. Se o envio falhar, o coordenador continua com o botão de mandar pelo
-        WhatsApp dele.
+        inscrição) ou a <strong>devolve</strong> para correção (com o que corrigir e o link). Usa a <strong>Orkesio</strong>: quem envia é o
+        número conectado à inbox (pelo WhatsApp Web, no painel da Orkesio). Se o envio falhar, o coordenador continua com o botão de mandar
+        pelo WhatsApp dele.
       </p>
       <p className="text-sm">
         Situação:{" "}
@@ -47,23 +48,27 @@ export default function ConfigWhatsapp({ inicial }: { inicial: Resumo }) {
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          rodar(() => salvarWhatsappAction({ url, token, ativo }));
+          rodar(() => salvarWhatsappAction({ url, token, inbox, ativo }));
         }}
       >
         <label className="block text-sm">
-          Endereço do servidor da uazapi
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://suaempresa.uazapi.com" className="input mt-1" required />
+          Endereço da conta na Orkesio
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="equipe (de equipe.orkesio.dev)" className="input mt-1" required />
         </label>
         <label className="block text-sm">
-          Token da instância
+          Token da inbox
           <input
             value={token}
             onChange={(e) => setToken(e.target.value)}
             type="password"
             autoComplete="off"
-            placeholder={resumo.token ? "Em branco: mantém o token guardado" : "Cole o token da instância (painel da uazapi)"}
+            placeholder={resumo.token ? "Em branco: mantém o token guardado" : "Cole o token da inbox (painel da Orkesio)"}
             className="input mt-1"
           />
+        </label>
+        <label className="block text-sm">
+          ID da inbox
+          <input value={inbox} onChange={(e) => setInbox(e.target.value)} placeholder="ID da inbox (painel da Orkesio)" className="input mt-1" required />
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />
