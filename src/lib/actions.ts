@@ -29,7 +29,7 @@ export async function entrarAction(_prev: Estado, fd: FormData): Promise<Estado>
   const email = normalizarEmail(texto(fd, "email"));
   const senha = texto(fd, "senha");
   const ip = await ipDoCliente();
-  if (excedeuLimite(`login:ip:${ip}`, 20, 15 * 60_000) || excedeuLimite(`login:email:${email}`, 8, 15 * 60_000)) {
+  if (excedeuLimite(`login:ip:${ip}`, 60, 15 * 60_000) || excedeuLimite(`login:email:${email}`, 8, 15 * 60_000)) {
     return { erro: "Muitas tentativas. Aguarde alguns minutos." };
   }
   const conta = await db.conta.findUnique({ where: { email } });

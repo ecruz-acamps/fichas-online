@@ -141,6 +141,28 @@ scripts/criar-admin.ts email@exemplo.com "Nome Sobrenome"`. Registro da instala�
 
 Com Microsoft, só entra quem já tem conta ativa com o mesmo e-mail: ninguém ganha conta sozinho.
 
+## Backup
+
+O backup diário do Quadrante (03:00, `scripts/backup-to-drive.ts` dele) também copia este app, quando ele está em
+`/opt/quadrante-nucleos` (outra pasta: `NUCLEOS_DIR` no `.env` do Quadrante). Ele tira uma cópia consistente do
+banco com o app no ar, junta o `.env` e criptografa com a mesma `BACKUP_PASSPHRASE` do Quadrante. O arquivo vai para
+o OneDrive como `nucleos-backup-AAAA-MM-DD-HHMM.tar.gz.gpg`, na pasta **Backups/App dos nucleos**, e ficam as 45
+cópias mais recentes. Falha avisa no Discord. O `testar-restauracao.ts` do Quadrante confere o backup mais recente
+do app também.
+
+Para restaurar (servidor novo: instale o app com o `install.sh` antes):
+
+```bash
+gpg -d nucleos-backup-AAAA-MM-DD-HHMM.tar.gz.gpg > nucleos.tar.gz   # pede a BACKUP_PASSPHRASE
+mkdir restaurado && tar -xzf nucleos.tar.gz -C restaurado               # prisma/nucleos.db e .env
+sudo -u quadrante pm2 stop quadrante-nucleos
+sudo cp restaurado/prisma/nucleos.db /opt/quadrante-nucleos/prisma/nucleos.db
+sudo rm -f /opt/quadrante-nucleos/prisma/nucleos.db-wal /opt/quadrante-nucleos/prisma/nucleos.db-shm
+sudo cp restaurado/.env /opt/quadrante-nucleos/.env
+sudo chown quadrante: /opt/quadrante-nucleos/prisma/nucleos.db /opt/quadrante-nucleos/.env
+cd /opt/quadrante-nucleos && sudo -u quadrante node scripts/migrar-banco.mjs && sudo -u quadrante pm2 start quadrante-nucleos
+```
+
 ## Alta disponibilidade
 
 O app segue o Quadrante: roda só no servidor **ativo**, e o banco (`prisma/nucleos.db`, com contas, fichas e selfies, em modo WAL) entra
