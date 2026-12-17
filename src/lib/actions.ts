@@ -6,13 +6,13 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { contaDaSessao, criarSessao, encerrarSessao, exigirAdmin, exigirNucleo } from "./auth";
+import { contaDaSessao, criarSessao, encerrarSessao, exigirAdmin, exigirConta, exigirNucleo } from "./auth";
 import { excedeuLimite, ipDoCliente, limparLimite } from "./rateLimit";
 import { registrar } from "./registro";
 import * as q from "./quadrante";
 import { agendarEnvio, enviarFicha, sincronizarMissao } from "./envio";
 import { migrarMissao } from "./migracao";
-import { caminhoFicha, caminhoNucleo, erroFaixa, erroSenha, normalizarEmail, numeroFicha, senhaProvisoria, textoFaixas, validarConta } from "./regras";
+import { caminhoFicha, caminhoNucleo, erroFaixa, erroSenha, normalizarEmail, numeroFicha, senhaProvisoria, textoFaixas, validarConta, lerCelularConta } from "./regras";
 import { cpfEmOutraFicha, gerarFaixa, liberarNumero, novaContraSenha } from "./fichas";
 import { formatarContraSenha } from "./fichaOnlineRegras";
 
@@ -75,6 +75,7 @@ const lerConta = (fd: FormData) => ({
   email: texto(fd, "email"),
   admin: fd.get("admin") === "on",
   nucleos: fd.getAll("nucleos").map(String),
+  celular: texto(fd, "celular"),
 });
 
 export async function criarContaAction(_prev: Estado, fd: FormData): Promise<Estado> {
@@ -91,12 +92,13 @@ export async function criarContaAction(_prev: Estado, fd: FormData): Promise<Est
       nome: v.dados.nome,
       email: v.dados.email,
       admin: v.dados.admin,
+      celular: v.dados.celular,
       senha: senha ? await bcrypt.hash(senha, 12) : null,
       nucleos: { create: v.dados.nucleos.map((nucleo) => ({ nucleo })) },
     },
   });
   await registrar(admin, "conta_criada", {
-    detalhe: `${v.dados.nome} <${v.dados.email}>${v.dados.admin ? ", administrador" : ""}; núcleos: ${v.dados.nucleos.join(", ") || "nenhum"}`,
+    detalhe: `${v.dados.nome} <${v.dados.email}>${v.dados.admin ? ", administrador" : ""}; núcleos: ${v.dados.nucleos.join(", ") || "nenhum"}${v.dados.celular ? `; celular ${v.dados.celular}` : ""}`,
   });
   revalidatePath("/contas");
   return senha
@@ -123,7 +125,7 @@ export async function editarContaAction(_prev: Estado, fd: FormData): Promise<Es
     db.conta.update({
       where: { id },
       data: {
-        nome: v.dados.nome, email: v.dados.email, admin: v.dados.admin, ativa,
+        nome: v.dados.nome, email: v.dados.email, admin: v.dados.admin, ativa, celular: v.dados.celular,
         nucleos: { create: v.dados.nucleos.map((nucleo) => ({ nucleo })) },
         // desativar derruba as sessões abertas na hora
         ...(atual.ativa && !ativa ? { sessaoVersao: { increment: 1 } } : {}),
@@ -131,10 +133,21 @@ export async function editarContaAction(_prev: Estado, fd: FormData): Promise<Es
     }),
   ]);
   await registrar(admin, "conta_alterada", {
-    detalhe: `${v.dados.nome} <${v.dados.email}>${v.dados.admin ? ", administrador" : ""}${ativa ? "" : ", DESATIVADA"}; núcleos: ${v.dados.nucleos.join(", ") || "nenhum"}`,
+    detalhe: `${v.dados.nome} <${v.dados.email}>${v.dados.admin ? ", administrador" : ""}${ativa ? "" : ", DESATIVADA"}; núcleos: ${v.dados.nucleos.join(", ") || "nenhum"}${v.dados.celular ? `; celular ${v.dados.celular}` : "; sem celular"}`,
   });
   revalidatePath("/contas");
   return { ok: "Conta salva." };
+}
+
+// Minha conta: o próprio celular, para receber pelo WhatsApp o aviso de ficha que foi para a secretaria
+export async function meuCelularAction(_prev: Estado, fd: FormData): Promise<Estado> {
+  const conta = await exigirConta();
+  const celular = lerCelularConta(texto(fd, "celular"));
+  if (celular === undefined) return { erro: "Celular inválido: use DDD + número de celular, ex.: (48) 99999-0000." };
+  await db.conta.update({ where: { id: conta.id }, data: { celular } });
+  await registrar(conta, "conta_alterada", { detalhe: `${conta.nome}: ${celular ? `celular ${celular}` : "tirou o celular"}` });
+  revalidatePath("/minha-conta");
+  return { ok: celular ? "Celular salvo." : "Celular removido: você não recebe mais os avisos pelo WhatsApp." };
 }
 
 export async function redefinirSenhaAction(id: number): Promise<Estado> {

@@ -14,6 +14,7 @@ model Conta {
   id            Int       @id @default(autoincrement())
   nome          String
   email         String    @unique // sempre em minúsculas
+  celular       String? // DDD + número, só dígitos: recebe pelo WhatsApp o aviso de ficha que foi para a secretaria
   senha         String? // bcrypt; null = só entra com Microsoft
   admin         Boolean   @default(false) // administrador do app: cria contas e escolhe os núcleos de cada uma
   ativa         Boolean   @default(true)

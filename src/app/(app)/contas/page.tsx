@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import * as q from "@/lib/quadrante";
 import { dataHora } from "@/lib/regras";
 import ContaForm from "./ContaForm";
+import { formatarCelularConta } from "@/lib/regras";
 
 // Administrador do app: cria as contas (uma por pessoa) e escolhe os núcleos de cada uma.
 export default async function Contas() {
@@ -29,6 +30,7 @@ export default async function Contas() {
                 {c.email}
                 {c.admin ? " · administrador" : ""}
                 {c.senha ? "" : " · só Microsoft"}
+                {c.celular ? ` · WhatsApp ${formatarCelularConta(c.celular)}` : ""}
                 {" · "}
                 {c.nucleos.map((n) => n.nucleo).join(", ") || "sem núcleo"}
                 {" · último acesso "}
@@ -38,7 +40,7 @@ export default async function Contas() {
             <div className="mt-3">
               <ContaForm
                 nucleos={nucleos}
-                conta={{ id: c.id, nome: c.nome, email: c.email, admin: c.admin, ativa: c.ativa, nucleos: c.nucleos.map((n) => n.nucleo) }}
+                conta={{ id: c.id, nome: c.nome, email: c.email, admin: c.admin, ativa: c.ativa, nucleos: c.nucleos.map((n) => n.nucleo), celular: c.celular }}
               />
             </div>
           </details>

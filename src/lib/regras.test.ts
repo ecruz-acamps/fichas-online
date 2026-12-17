@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caminhoFicha, erroSenha, estaNaSecretaria, filtrarFichas, lerParametros, senhaProvisoria, telefone, validarConta, type FichaLista } from "./regras";
+import { caminhoFicha, erroSenha, formatarCelularConta, lerCelularConta, estaNaSecretaria, filtrarFichas, lerParametros, senhaProvisoria, telefone, validarConta, type FichaLista } from "./regras";
 
 const LISTA = ["ANGELINA", "PALHOÇA - CENTRO", "FLORIANOPOLIS"];
 
 test("conta: nome completo, e-mail, núcleos da lista do Quadrante", () => {
   const ok = validarConta({ nome: "  maria   José ", email: " Maria@X.com ", admin: false, nucleos: ["PALHOÇA - CENTRO", "ANGELINA", "ANGELINA"] }, LISTA);
-  assert.deepEqual(ok, { ok: true, dados: { nome: "maria José", email: "maria@x.com", admin: false, nucleos: ["ANGELINA", "PALHOÇA - CENTRO"] } });
+  assert.deepEqual(ok, { ok: true, dados: { nome: "maria José", email: "maria@x.com", admin: false, nucleos: ["ANGELINA", "PALHOÇA - CENTRO"], celular: null } });
   assert.equal(validarConta({ nome: "Maria", email: "m@x.com", admin: false, nucleos: ["ANGELINA"] }, LISTA).ok, false);
   assert.equal(validarConta({ nome: "Maria José", email: "m@x", admin: false, nucleos: ["ANGELINA"] }, LISTA).ok, false);
   assert.equal(validarConta({ nome: "Maria José", email: "m@x.com", admin: false, nucleos: ["OUTRO"] }, LISTA).ok, false);
@@ -95,4 +95,19 @@ test("aprovada que o Quadrante já recebeu sai da lista do núcleo", () => {
   assert.equal(estaNaSecretaria({ situacao: "APROVADA", envio: "PENDENTE" }), false);
   assert.equal(estaNaSecretaria({ situacao: "APROVADA", envio: "ERRO" }), false);
   assert.equal(estaNaSecretaria({ situacao: "AGUARDANDO", envio: null }), false);
+});
+
+test("conta: celular opcional para o aviso de ficha na secretaria", () => {
+  assert.equal(lerCelularConta(""), null);
+  assert.equal(lerCelularConta("(48) 99999-0000"), "48999990000");
+  assert.equal(lerCelularConta("+55 48 99999-0000"), "48999990000");
+  assert.equal(lerCelularConta("123"), undefined);
+  assert.equal(formatarCelularConta("48999990000"), "(48) 99999-0000");
+  assert.equal(formatarCelularConta(null), "");
+  const ok = validarConta({ nome: "Maria José", email: "m@x.com", admin: false, nucleos: ["ANGELINA"], celular: "48 99999 0000" }, LISTA);
+  assert.ok(ok.ok && ok.dados.celular === "48999990000");
+  const sem = validarConta({ nome: "Maria José", email: "m@x.com", admin: false, nucleos: ["ANGELINA"] }, LISTA);
+  assert.ok(sem.ok && sem.dados.celular === null);
+  const ruim = validarConta({ nome: "Maria José", email: "m@x.com", admin: false, nucleos: ["ANGELINA"], celular: "9999" }, LISTA);
+  assert.ok(!ruim.ok && /Celular inválido/.test(ruim.erro));
 });

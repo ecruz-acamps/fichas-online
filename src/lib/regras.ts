@@ -1,4 +1,5 @@
 // Regras puras do app dos núcleos (sem banco nem Next). Testado em regras.test.ts.
+import { numeroWhatsapp } from "./whatsappRegras";
 
 export const CAMISETAS = ["PP", "P", "M", "G", "GG", "X1", "X2", "X3", "XG", "X4"];
 
@@ -14,11 +15,27 @@ export function erroSenha(senha: string): string | null {
   return null;
 }
 
-export type DadosConta = { nome: string; email: string; admin: boolean; nucleos: string[] };
+export type DadosConta = { nome: string; email: string; admin: boolean; nucleos: string[]; celular: string | null };
+
+// celular da conta (opcional): DDD + número, só dígitos. Com ele, a pessoa recebe pelo WhatsApp o aviso de cada ficha
+// do núcleo que chegou à secretaria. null = sem celular; undefined = inválido.
+export function lerCelularConta(bruto: string | null | undefined): string | null | undefined {
+  const d = String(bruto ?? "").replace(/\D/g, "");
+  if (!d) return null;
+  const numero = numeroWhatsapp(d);
+  return numero ? numero.slice(2) : undefined;
+}
+
+// celular guardado (DDD + número) mostrado como (48) 99999-0000
+export function formatarCelularConta(celular: string | null | undefined): string {
+  const d = String(celular ?? "").replace(/\D/g, "");
+  if (d.length < 10) return d;
+  return `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}`;
+}
 
 // núcleos escolhidos só valem se estão na lista que o Quadrante mandou
 export function validarConta(
-  bruto: { nome: string; email: string; admin: boolean; nucleos: string[] },
+  bruto: { nome: string; email: string; admin: boolean; nucleos: string[]; celular?: string },
   nucleosQuadrante: readonly string[],
 ): { ok: true; dados: DadosConta } | { ok: false; erro: string } {
   const nome = bruto.nome.replace(/\s+/g, " ").trim().slice(0, 80);
@@ -29,7 +46,9 @@ export function validarConta(
   const fora = nucleos.filter((n) => !nucleosQuadrante.includes(n));
   if (fora.length) return { ok: false, erro: `Núcleo fora da lista do Quadrante: ${fora.join(", ")}.` };
   if (!bruto.admin && !nucleos.length) return { ok: false, erro: "Escolha pelo menos um núcleo (ou marque como administrador)." };
-  return { ok: true, dados: { nome, email, admin: bruto.admin, nucleos: nucleos.sort((a, b) => a.localeCompare(b, "pt-BR")) } };
+  const celular = lerCelularConta(bruto.celular);
+  if (celular === undefined) return { ok: false, erro: "Celular inválido: use DDD + número de celular, ex.: (48) 99999-0000." };
+  return { ok: true, dados: { nome, email, admin: bruto.admin, nucleos: nucleos.sort((a, b) => a.localeCompare(b, "pt-BR")), celular } };
 }
 
 // senha provisória que o administrador passa à pessoa (ela troca no primeiro acesso, em Minha conta)

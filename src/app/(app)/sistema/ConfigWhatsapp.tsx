@@ -5,7 +5,7 @@ import { mensagemTesteWhatsappAction, salvarWhatsappAction, testarWhatsappAction
 
 type Resumo = { url: string | null; token: string | null; inbox: string | null; ativo: boolean; pronto: boolean };
 
-// Sistema › WhatsApp: liga os avisos automáticos (ficha aprovada ou devolvida) pela Orkesio (orkesio.com/docs).
+// Sistema › WhatsApp: liga os avisos automáticos (ficha aprovada ou devolvida, e ficha na secretaria aos coordenadores) pela Orkesio (orkesio.com/docs).
 export default function ConfigWhatsapp({ inicial }: { inicial: Resumo }) {
   const [resumo, setResumo] = useState(inicial);
   const [url, setUrl] = useState(inicial.url ?? "");
@@ -32,7 +32,8 @@ export default function ConfigWhatsapp({ inicial }: { inicial: Resumo }) {
         Com os avisos ligados, o app manda sozinho uma mensagem pelo WhatsApp quando o núcleo <strong>aprova</strong> a ficha (a confirmação da
         inscrição) ou a <strong>devolve</strong> para correção (com o que corrigir e o link). Usa a <strong>Orkesio</strong>: quem envia é o
         número conectado à inbox (pelo WhatsApp Web, no painel da Orkesio). Se o envio falhar, o coordenador continua com o botão de mandar
-        pelo WhatsApp dele.
+        pelo WhatsApp dele. Quando a ficha aprovada chega ao Quadrante, os coordenadores do núcleo que têm celular na
+        conta (Contas ou Minha conta) recebem o aviso de que ela está OK e que, dali em diante, é com a secretaria.
       </p>
       <p className="text-sm">
         Situação:{" "}

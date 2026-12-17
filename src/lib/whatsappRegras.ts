@@ -60,3 +60,14 @@ export function erroDaOrkesio(status: number, corpo: unknown): string {
   if (codigo === "invalid_request" && campo === "to") return "Celular inválido para o WhatsApp.";
   return `A Orkesio respondeu ${status}${codigo ? ` (${codigo})` : ""}${msg ? `: ${msg}` : "."}`;
 }
+
+// Aviso ao coordenador do núcleo quando a ficha aprovada chega ao Quadrante: dali em diante, é com a secretaria
+export function mensagemFichaNaSecretaria(f: { numero: string; nome: string | null; nucleo: string; missao: string }): string {
+  return [
+    "Paz e bem! ✅",
+    "",
+    `A ficha nº *${f.numero}*${f.nome ? ` (${f.nome})` : ""} do núcleo *${f.nucleo}*, no *${f.missao}*, está OK.`,
+    "",
+    "De agora em diante é com a secretaria: desistência ou correção desta ficha, fale com ela.",
+  ].join("\n");
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { erroDaOrkesio, lerEnderecoOrkesio, lerInboxId, mascararToken, numeroWhatsapp } from "./whatsappRegras";
+import { erroDaOrkesio, lerEnderecoOrkesio, lerInboxId, mascararToken, mensagemFichaNaSecretaria, numeroWhatsapp } from "./whatsappRegras";
 
 test("WhatsApp: celular da ficha vira 55 + DDD + número; fixo e sem DDD ficam de fora", () => {
   assert.equal(numeroWhatsapp("48999990000"), "5548999990000");
@@ -42,4 +42,11 @@ test("WhatsApp: erros da Orkesio pelo código", () => {
   assert.match(erroDaOrkesio(400, { error: "recipient_unavailable", message: "bloqueou" }), /não pode receber.*bloqueou/);
   assert.match(erroDaOrkesio(500, { error: "send_failed", message: "falhou" }), /500 \(send_failed\): falhou/);
   assert.match(erroDaOrkesio(502, "x"), /502\./);
+});
+
+test("WhatsApp: aviso ao coordenador de ficha que foi para a secretaria", () => {
+  const t = mensagemFichaNaSecretaria({ numero: "0042", nome: "Ana Souza", nucleo: "ANGELINA", missao: "Senior 25" });
+  assert.match(t, /ficha nº \*0042\* \(Ana Souza\) do núcleo \*ANGELINA\*, no \*Senior 25\*, está OK\./);
+  assert.match(t, /De agora em diante é com a secretaria/);
+  assert.doesNotMatch(mensagemFichaNaSecretaria({ numero: "7", nome: null, nucleo: "X", missao: "M" }), /\(/);
 });

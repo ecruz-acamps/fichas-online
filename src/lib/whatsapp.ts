@@ -9,7 +9,7 @@ import { registrar } from "./registro";
 import { linkFicha } from "./link";
 import { lerDados } from "./fichas";
 import { numeroFicha, mensagemConfirmacao, mensagemDevolucao } from "./fichaOnlineRegras";
-import { erroDaOrkesio, mascararToken, numeroWhatsapp } from "./whatsappRegras";
+import { erroDaOrkesio, mascararToken, mensagemFichaNaSecretaria, numeroWhatsapp } from "./whatsappRegras";
 
 const CHAVES = { url: "whatsapp_url", token: "whatsapp_token", inbox: "whatsapp_inbox", ativo: "whatsapp_ativo" } as const;
 const TEMPO_MAXIMO = 20_000;
@@ -135,5 +135,33 @@ export async function avisarFichaPorWhatsapp(
   } catch (e) {
     console.warn(`[whatsapp] aviso não enviado: ${(e as Error).message}`);
     return { enviado: false, texto: "O aviso automático pelo WhatsApp falhou. Avise a pessoa pelo botão abaixo." };
+  }
+}
+
+// O Quadrante recebeu a ficha aprovada: avisa cada coordenador do núcleo (conta ativa ligada ao núcleo e com
+// celular em Contas ou Minha conta) que dali em diante é com a secretaria. Nunca lança erro: o envio ao
+// Quadrante já deu certo e não depende deste aviso. Falhas ficam em Registros.
+export async function avisarCoordenadoresFichaNaSecretaria(fichaId: number): Promise<void> {
+  try {
+    const config = await lerConfigWhatsapp();
+    if (!config.ativo || !pronta(config)) return;
+    const f = await db.ficha.findUnique({ where: { id: fichaId }, include: { missao: { select: { nome: true } } } });
+    if (!f) return;
+    const contas = await db.conta.findMany({
+      where: { ativa: true, celular: { not: null }, nucleos: { some: { nucleo: f.nucleo } } },
+      select: { id: true, nome: true, celular: true },
+    });
+    if (!contas.length) return;
+    const onde = { missaoId: f.missaoId, nucleo: f.nucleo, numero: f.numero };
+    const texto = mensagemFichaNaSecretaria({ numero: numeroFicha(f.numero), nome: f.nome, nucleo: f.nucleo, missao: f.missao.nome });
+    for (const c of contas) {
+      const numero = numeroWhatsapp(c.celular);
+      if (!numero) continue;
+      const r = await enviarTextoWhatsapp(numero, texto, config);
+      if (r.ok) await registrar(null, "whatsapp", { ...onde, detalhe: `coordenador ${c.nome}: ficha nº ${numeroFicha(f.numero)} na secretaria` });
+      else await registrar(null, "whatsapp_falhou", { ...onde, detalhe: `coordenador ${c.nome} (ficha na secretaria): ${r.erro}` });
+    }
+  } catch (e) {
+    console.warn(`[whatsapp] aviso ao coordenador não enviado: ${(e as Error).message}`);
   }
 }
