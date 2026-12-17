@@ -146,3 +146,10 @@ model Desistencia {
 
   @@index([missaoId, nucleo])
 }
+
+// configurações do app editadas na tela Sistema (ex.: WhatsApp pela uazapi). Chave e valor em texto.
+model Configuracao {
+  chave        String   @id
+  valor        String
+  atualizadaEm DateTime @updatedAt
+}

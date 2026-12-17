@@ -1,5 +1,6 @@
 "use server";
 
+import { avisarFichaPorWhatsapp, type AvisoWhatsapp } from "./whatsapp";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
@@ -16,7 +17,8 @@ import { cpfEmOutraFicha, gerarFaixa, liberarNumero, novaContraSenha } from "./f
 import { formatarContraSenha } from "./fichaOnlineRegras";
 
 const texto = (fd: FormData, k: string) => String(fd.get(k) ?? "");
-export type Estado = { erro?: string; ok?: string; senha?: string; contraSenha?: string } | null;
+// whatsapp: resultado do aviso automático (aprovar e devolver), quando o WhatsApp está ligado em Sistema
+export type Estado = { erro?: string; ok?: string; senha?: string; contraSenha?: string; whatsapp?: AvisoWhatsapp } | null;
 
 // ---------- entrar e sair ----------
 const ERRO_LOGIN = "E-mail ou senha não conferem.";
@@ -27,7 +29,7 @@ export async function entrarAction(_prev: Estado, fd: FormData): Promise<Estado>
   const email = normalizarEmail(texto(fd, "email"));
   const senha = texto(fd, "senha");
   const ip = await ipDoCliente();
-  if (excedeuLimite(`login:ip:${ip}`, 20, 15 * 60_000) || excedeuLimite(`login:email:${email}`, 8, 15 * 60_000)) {
+  if (excedeuLimite(`login:ip:${ip}`, 60, 15 * 60_000) || excedeuLimite(`login:email:${email}`, 8, 15 * 60_000)) {
     return { erro: "Muitas tentativas. Aguarde alguns minutos." };
   }
   const conta = await db.conta.findUnique({ where: { email } });
@@ -202,7 +204,8 @@ export async function aprovarAction(missaoId: number, nucleo: string, numero: nu
   await registrar(r.conta, "aprovou", { missaoId, nucleo, numero, detalhe: r.ficha.nome ?? undefined });
   revalidarNucleo(missaoId, nucleo, numero);
   agendarEnvio();
-  return { ok: `Ficha nº ${numeroFicha(numero)} aprovada. Ela vai para o Quadrante.` };
+  const whatsapp = await avisarFichaPorWhatsapp(r.conta, r.ficha.id, "aprovada");
+  return { ok: `Ficha nº ${numeroFicha(numero)} aprovada. Ela vai para o Quadrante.`, whatsapp };
 }
 
 export async function devolverAction(missaoId: number, nucleo: string, numero: number, motivoBruto: string): Promise<Estado> {
@@ -214,7 +217,8 @@ export async function devolverAction(missaoId: number, nucleo: string, numero: n
   await db.ficha.update({ where: { id: r.ficha.id }, data: { status: "DEVOLVIDA", motivoDevolucao: motivo } });
   await registrar(r.conta, "devolveu", { missaoId, nucleo, numero, detalhe: motivo });
   revalidarNucleo(missaoId, nucleo, numero);
-  return { ok: "Ficha devolvida. Ao entrar de novo, a pessoa vê o que corrigir." };
+  const whatsapp = await avisarFichaPorWhatsapp(r.conta, r.ficha.id, "devolvida");
+  return { ok: "Ficha devolvida. Ao entrar de novo, a pessoa vê o que corrigir.", whatsapp };
 }
 
 // desistência antes da aprovação: registra e libera o nº com a mesma contra-senha. Depois de aprovada, é no Quadrante.

@@ -1,16 +1,20 @@
 import { exigirAdmin } from "@/lib/auth";
 import { lerStatusAtualizacao, verificarDisponivel } from "@/lib/atualizacaoSistema";
+import { resumoConfigWhatsapp } from "@/lib/whatsapp";
 import AtualizarSistema from "./AtualizarSistema";
+import ConfigWhatsapp from "./ConfigWhatsapp";
 
-// Administrador: atualizar o app pela interface (o mesmo "Atualizar o sistema" do Quadrante)
+// Administrador: atualizar o app pela interface (o mesmo "Atualizar o sistema" do Quadrante) e ligar o WhatsApp
 export default async function Sistema() {
   await exigirAdmin();
-  const [atualizacao, disponivel] = await Promise.all([lerStatusAtualizacao(), verificarDisponivel()]);
+  const [atualizacao, disponivel, whatsapp] = await Promise.all([lerStatusAtualizacao(), verificarDisponivel(), resumoConfigWhatsapp()]);
   return (
     <div className="space-y-4">
       <h1 className="page-title">Sistema</h1>
       <h2 className="font-medium text-[var(--ink)]">Atualização do app</h2>
       <AtualizarSistema inicial={atualizacao} disponivel={disponivel} />
+      <h2 className="pt-4 font-medium text-[var(--ink)]">WhatsApp</h2>
+      <ConfigWhatsapp inicial={whatsapp} />
     </div>
   );
 }

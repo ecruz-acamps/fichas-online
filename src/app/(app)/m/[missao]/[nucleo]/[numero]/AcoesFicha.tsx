@@ -30,6 +30,8 @@ export default function AcoesFicha(p: Props) {
   const [aberto, setAberto] = useState<"devolver" | "desistir" | null>(null);
   const [motivo, setMotivo] = useState("");
   const [whats, setWhats] = useState<string | null>(null);
+  // aviso automático pelo WhatsApp (Sistema › WhatsApp ligado): enviado, o botão manual some; falhou, ele fica
+  const [aviso, setAviso] = useState<{ enviado: boolean; texto: string } | null>(null);
   const router = useRouter();
   const senha = estado?.contraSenha ?? p.contraSenha;
   // recusada pelo Quadrante: não está lá, então desistência (e apagar) ainda são aqui
@@ -58,7 +60,10 @@ export default function AcoesFicha(p: Props) {
             disabled={ocupado}
             onClick={() => {
               if (!confirm(`Aprovar a ficha nº ${numeroFicha(p.numero)}${p.nome ? ` de ${p.nome}` : ""}? Ela vai para o Quadrante e a pessoa não consegue mais alterar.`)) return;
-              rodar(() => aprovarAction(p.missaoId, p.nucleo, p.numero), () => setWhats(p.whatsappAprovada));
+              rodar(() => aprovarAction(p.missaoId, p.nucleo, p.numero), (r) => {
+                setAviso(r?.whatsapp ?? null);
+                setWhats(r?.whatsapp?.enviado ? null : p.whatsappAprovada);
+              });
             }}
           >
             Aprovar
@@ -75,9 +80,14 @@ export default function AcoesFicha(p: Props) {
           onSubmit={(e) => {
             e.preventDefault();
             const m = motivo.trim();
-            rodar(() => devolverAction(p.missaoId, p.nucleo, p.numero, m), () =>
-              setWhats(p.textoDevolucao ? wa(p.celular, mensagemDevolucao(p.textoDevolucao.nome, p.textoDevolucao.missao, m, p.textoDevolucao.link)) : null),
-            );
+            rodar(() => devolverAction(p.missaoId, p.nucleo, p.numero, m), (r) => {
+              setAviso(r?.whatsapp ?? null);
+              setWhats(
+                r?.whatsapp?.enviado || !p.textoDevolucao
+                  ? null
+                  : wa(p.celular, mensagemDevolucao(p.textoDevolucao.nome, p.textoDevolucao.missao, m, p.textoDevolucao.link)),
+              );
+            });
           }}
         >
           <label className="block text-sm">
@@ -88,6 +98,13 @@ export default function AcoesFicha(p: Props) {
             Devolver
           </button>
         </form>
+      )}
+
+      {aviso && (
+        <p role="status" className={`text-sm ${aviso.enviado ? "text-[var(--success)]" : "text-[var(--amber)]"}`}>
+          {aviso.enviado ? "✓ " : ""}
+          {aviso.texto}
+        </p>
       )}
 
       {whats && (
