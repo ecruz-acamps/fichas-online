@@ -2,9 +2,10 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { semLimpar } from "../../semLimpar";
+import { formatarCelularConta } from "@/lib/regras";
 import { criarContaAction, editarContaAction, redefinirSenhaAction, type Estado } from "@/lib/actions";
 
-type Conta = { id: number; nome: string; email: string; admin: boolean; ativa: boolean; nucleos: string[] };
+type Conta = { id: number; nome: string; email: string; admin: boolean; ativa: boolean; nucleos: string[]; celular: string | null };
 
 export default function ContaForm({ nucleos, conta }: { nucleos: string[]; conta?: Conta }) {
   const [estado, enviar, enviando] = useActionState(conta ? editarContaAction : criarContaAction, null);
@@ -31,6 +32,17 @@ export default function ContaForm({ nucleos, conta }: { nucleos: string[]; conta
         <label className="block text-sm">
           E-mail
           <input name="email" type="email" defaultValue={conta?.email} required className="input mt-1" />
+        </label>
+        <label className="block text-sm sm:col-span-2">
+          Celular (WhatsApp) <span className="text-[var(--ink-soft)]/70">— recebe o aviso quando uma ficha do núcleo vai para a secretaria</span>
+          <input
+            name="celular"
+            type="tel"
+            inputMode="tel"
+            defaultValue={formatarCelularConta(conta?.celular)}
+            placeholder="(48) 99999-0000 (opcional)"
+            className="input mt-1 block sm:max-w-xs"
+          />
         </label>
       </div>
       <fieldset>

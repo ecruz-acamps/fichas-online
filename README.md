@@ -147,6 +147,10 @@ Com os avisos ligados, o app manda sozinho, pelo WhatsApp, a confirmação quand
 mensagem com o que corrigir (e o link) quando ele a **devolve**. Usa a **Orkesio** ([orkesio.com/docs](https://orkesio.com/docs/)):
 quem envia é o número conectado à inbox (pelo WhatsApp Web, no painel da Orkesio).
 
+Quando o Quadrante recebe a ficha aprovada, cada coordenador do núcleo (conta ativa ligada ao núcleo e com
+**celular** em Contas ou em Minha conta) recebe: "A ficha nº XXX (nome) do núcleo ... está OK. De agora em diante é
+com a secretaria". Vai uma vez por ficha (um reenvio ao Quadrante não repete); conta sem celular não recebe.
+
 Para ligar, o administrador vai em **Sistema › WhatsApp**:
 1. **Endereço da conta** (o subdomínio basta: `equipe`, de `equipe.orkesio.dev`), **token da inbox** e **ID da inbox**
    (os dois no painel da Orkesio);

@@ -12,6 +12,7 @@ import { db } from "./db";
 import * as q from "./quadrante";
 import { liberarNumero } from "./fichas";
 import { registrar } from "./registro";
+import { avisarCoordenadoresFichaNaSecretaria } from "./whatsapp";
 import { desistenciaDaFicha, falhaDefinitiva, situacaoNoQuadrante } from "./regras";
 
 const INTERVALO = 2 * 60_000;
@@ -44,6 +45,8 @@ export async function enviarFicha(fichaId: number): Promise<{ ok: true } | { ok:
       where: { id: f.id },
       data: { envio: "ENVIADA", envioErro: null, enviadaQuadranteEm: new Date(), envioTentativas: { increment: 1 } },
     });
+    // só na primeira vez que o Quadrante recebe a ficha (um reenvio não repete o aviso); sem esperar o WhatsApp
+    if (!f.enviadaQuadranteEm) void avisarCoordenadoresFichaNaSecretaria(f.id);
     return { ok: true };
   }
   const definitiva = falhaDefinitiva(r.status);
