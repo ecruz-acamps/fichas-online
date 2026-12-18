@@ -6,6 +6,8 @@ const os = require("node:os");
 // que o coletor de lixo ainda não recolheu, e o pm2 reiniciava o app no meio do uso (502 para todo mundo). O Node ganha
 // um teto para o heap (o coletor trabalha antes) e o pm2 só reinicia bem acima dele, contra vazamento: 40% da RAM,
 // entre 600 MB e 1 GB, e o heap 400 MB abaixo disso, no mínimo 320 MB. Divide a máquina com o Quadrante.
+// MALLOC_ARENA_MAX=2: a memória fora do heap fica em 2 áreas em vez de uma por linha de execução (no Quadrante, o
+// pico caiu de 600-690 MB para 480-560 MB). Vale depois de: pm2 startOrReload ecosystem.config.cjs --update-env
 const ramMB = Math.floor(os.totalmem() / 1024 / 1024);
 const reiniciarMB = Math.min(1024, Math.max(600, Math.floor(ramMB * 0.4)));
 const heapMB = Math.max(320, Math.min(768, reiniciarMB - 400));
@@ -18,7 +20,7 @@ module.exports = {
       script: "node_modules/next/dist/bin/next",
       args: "start -p 4009",
       node_args: `--max-old-space-size=${heapMB}`,
-      env: { NODE_ENV: "production" },
+      env: { NODE_ENV: "production", MALLOC_ARENA_MAX: "2" },
       autorestart: true,
       max_memory_restart: `${reiniciarMB}M`,
       max_restarts: 10,
