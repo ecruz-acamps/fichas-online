@@ -97,3 +97,15 @@ export function mensagemFichaNaSecretaria(f: { numero: string; nome: string | nu
     "De agora em diante é com a secretaria: desistência ou correção desta ficha, fale com ela.",
   ].join("\n");
 }
+
+// Aviso ao coordenador do núcleo quando a pessoa preenche a ficha online (ou corrige a que foi devolvida)
+export function mensagemFichaPreenchida(f: { numero: string; nome: string | null; nucleo: string; missao: string; link: string; corrigida: boolean }): string {
+  return [
+    "Paz e bem! 📝",
+    "",
+    `A ficha nº *${f.numero}*${f.nome ? ` (${f.nome})` : ""} do núcleo *${f.nucleo}*, no *${f.missao}*, ${f.corrigida ? "foi corrigida e enviada de novo" : "está preenchida"}.`,
+    "",
+    "Veja se está tudo OK e encaminhe para a secretaria (botão Aprovar):",
+    f.link,
+  ].join("\n");
+}
