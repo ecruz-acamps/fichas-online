@@ -8,8 +8,10 @@ import { db } from "./db";
 import { registrar } from "./registro";
 import { linkFicha } from "./link";
 import { lerDados } from "./fichas";
+import { lerModelos } from "./mensagensConfig";
+import type { Modelos } from "./mensagens";
 import { numeroFicha, mensagemConfirmacao, mensagemDevolucao } from "./fichaOnlineRegras";
-import { erroDaOrkesio, erroDeRedeOrkesio, falhouAntesDeEnviar, mascararToken, mensagemFichaNaSecretaria, numeroWhatsapp } from "./whatsappRegras";
+import { erroDaOrkesio, erroDeRedeOrkesio, falhouAntesDeEnviar, mascararToken, mensagemFichaNaSecretaria, mensagemFichaPreenchida, numeroWhatsapp } from "./whatsappRegras";
 
 const CHAVES = { url: "whatsapp_url", token: "whatsapp_token", inbox: "whatsapp_inbox", ativo: "whatsapp_ativo" } as const;
 const TEMPO_MAXIMO = 20_000;
@@ -128,10 +130,11 @@ export async function avisarFichaPorWhatsapp(
     if (!d || !numero) {
       return { enviado: false, texto: "A ficha não tem um celular válido para o aviso automático. Avise a pessoa pelo botão abaixo." };
     }
+    const modelos = await lerModelos();
     const texto =
       tipo === "aprovada"
-        ? mensagemConfirmacao(d.nome, f.missao.nome)
-        : mensagemDevolucao(d.nome, f.missao.nome, f.motivoDevolucao ?? "", await linkFicha(f.missao.slug));
+        ? mensagemConfirmacao(d.nome, f.missao.nome, modelos.confirmacao)
+        : mensagemDevolucao(d.nome, f.missao.nome, f.motivoDevolucao ?? "", await linkFicha(f.missao.slug), modelos.devolucao);
     const r = await enviarTextoWhatsapp(numero, texto, config);
     if (r.ok) {
       await registrar(conta, "whatsapp", { ...onde, detalhe: `ficha ${tipo} · nº ${numeroFicha(f.numero)} · ${f.nome ?? ""}` });
@@ -145,10 +148,13 @@ export async function avisarFichaPorWhatsapp(
   }
 }
 
-// O Quadrante recebeu a ficha aprovada: avisa cada coordenador do núcleo (conta ativa ligada ao núcleo e com
-// celular em Contas ou Minha conta) que dali em diante é com a secretaria. Nunca lança erro: o envio ao
-// Quadrante já deu certo e não depende deste aviso. Falhas ficam em Registros.
-export async function avisarCoordenadoresFichaNaSecretaria(fichaId: number): Promise<void> {
+// Avisos aos coordenadores do núcleo: cada conta ativa ligada ao núcleo e com celular (Contas ou Minha conta).
+// Nunca lança erro: o que disparou o aviso já deu certo e não depende dele. Falhas ficam em Registros.
+async function avisarCoordenadores(
+  fichaId: number,
+  oQue: string,
+  montar: (f: { numero: string; nome: string | null; nucleo: string; missao: string }, modelos: Modelos) => string,
+): Promise<void> {
   try {
     const config = await lerConfigWhatsapp();
     if (!config.ativo || !pronta(config)) return;
@@ -160,15 +166,27 @@ export async function avisarCoordenadoresFichaNaSecretaria(fichaId: number): Pro
     });
     if (!contas.length) return;
     const onde = { missaoId: f.missaoId, nucleo: f.nucleo, numero: f.numero };
-    const texto = mensagemFichaNaSecretaria({ numero: numeroFicha(f.numero), nome: f.nome, nucleo: f.nucleo, missao: f.missao.nome });
+    const texto = montar({ numero: numeroFicha(f.numero), nome: f.nome, nucleo: f.nucleo, missao: f.missao.nome }, await lerModelos());
     for (const c of contas) {
       const numero = numeroWhatsapp(c.celular);
       if (!numero) continue;
       const r = await enviarTextoWhatsapp(numero, texto, config);
-      if (r.ok) await registrar(null, "whatsapp", { ...onde, detalhe: `coordenador ${c.nome}: ficha nº ${numeroFicha(f.numero)} na secretaria` });
-      else await registrar(null, "whatsapp_falhou", { ...onde, detalhe: `coordenador ${c.nome} (ficha na secretaria): ${r.erro}` });
+      if (r.ok) await registrar(null, "whatsapp", { ...onde, detalhe: `coordenador ${c.nome}: ficha nº ${numeroFicha(f.numero)} ${oQue}` });
+      else await registrar(null, "whatsapp_falhou", { ...onde, detalhe: `coordenador ${c.nome} (ficha ${oQue}): ${r.erro}` });
     }
   } catch (e) {
     console.warn(`[whatsapp] aviso ao coordenador não enviado: ${(e as Error).message}`);
   }
+}
+
+// O Quadrante recebeu a ficha aprovada: dali em diante é com a secretaria
+export function avisarCoordenadoresFichaNaSecretaria(fichaId: number): Promise<void> {
+  return avisarCoordenadores(fichaId, "na secretaria", (f, m) => mensagemFichaNaSecretaria(f, m.secretaria));
+}
+
+// A pessoa preencheu a ficha online (ou corrigiu a devolvida): o núcleo confere e aprova
+export function avisarCoordenadoresFichaPreenchida(fichaId: number, link: string, corrigida: boolean): Promise<void> {
+  return avisarCoordenadores(fichaId, corrigida ? "corrigida pela pessoa" : "preenchida", (f, m) =>
+    mensagemFichaPreenchida({ ...f, link, corrigida }, corrigida ? m.corrigida : m.preenchida),
+  );
 }

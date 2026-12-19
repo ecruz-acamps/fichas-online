@@ -7,13 +7,13 @@ import { mensagemCartao } from "@/lib/fichaOnlineRegras";
 import { COR_SITUACAO, estaNaSecretaria, filtrarFichas, numeroFicha, ROTULO_ENVIO, ROTULO_SITUACAO, SITUACOES, telefone, type FichaLista } from "@/lib/regras";
 import CopiarCartao from "./CopiarCartao";
 
-type Props = { fichas: FichaLista[]; base: string; missaoId: number; nucleo: string; missaoNome: string; link: string };
+type Props = { fichas: FichaLista[]; base: string; missaoId: number; nucleo: string; missaoNome: string; link: string; modeloCartao: string };
 
 // Lista do núcleo: cada linha já traz a contra-senha e o "Copiar" (mensagem pronta para o WhatsApp da pessoa), e o
 // nº ainda não preenchido pode ser marcado como "Ficha de papel" (controle do núcleo; o cartão deixa de abrir a ficha).
 // A ficha que espera o núcleo tem o botão "Conferir", que abre a ficha para aprovar ou devolver.
 // As fichas aprovadas que o Quadrante já recebeu estão com a secretaria e ficam fora da lista (dá para mostrar de novo).
-export default function ListaFichas({ fichas, base, missaoId, nucleo, missaoNome, link }: Props) {
+export default function ListaFichas({ fichas, base, missaoId, nucleo, missaoNome, link, modeloCartao }: Props) {
   const [situacao, setSituacao] = useState("");
   const [busca, setBusca] = useState("");
   const [aviso, setAviso] = useState<{ ok?: string; erro?: string } | null>(null);
@@ -93,7 +93,7 @@ export default function ListaFichas({ fichas, base, missaoId, nucleo, missaoNome
                     )}
                     {/* quem espera a conferência já preencheu: aqui o botão é o Conferir (a contra-senha segue na coluna) */}
                     {f.contraSenha && f.situacao !== "AGUARDANDO" && (
-                      <CopiarCartao compacto texto={mensagemCartao(missaoNome, numeroFicha(f.numero), f.contraSenha, link)} />
+                      <CopiarCartao compacto texto={mensagemCartao(missaoNome, numeroFicha(f.numero), f.contraSenha, link, modeloCartao)} />
                     )}
                     {livre && (
                       <button type="button" disabled={pendente} onClick={() => papel(f.numero, true)} className="btn-link whitespace-nowrap text-xs">

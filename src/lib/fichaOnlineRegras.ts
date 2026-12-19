@@ -1,5 +1,6 @@
 // Ficha de inscrição online (no lugar da ficha de papel). Veio do Quadrante: agora o app dos núcleos é o dono da ficha
 // online, e o Quadrante só recebe as fichas aprovadas pelo núcleo. Puro (sem banco nem Next), testado em fichaOnlineRegras.test.ts.
+import { MENSAGENS, aplicarModelo, primeiroNome } from "./mensagens";
 import { cpfValido, soDigitos } from "./cpf";
 import { normalizarNome } from "./nomes";
 import { CAMISETAS } from "./regras";
@@ -228,50 +229,18 @@ export function validarFichaOnline(
   };
 }
 
-// ---------- mensagem do WhatsApp na confirmação ----------
-const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] ?? nome;
-
-export function mensagemConfirmacao(nome: string, missaoNome: string): string {
-  return [
-    `Paz e bem, ${primeiroNome(nome)}! 🙏`,
-    "",
-    "Aqui é do *Acampamento São Padre Pio*.",
-    `Com muita alegria, confirmamos a sua inscrição no *${missaoNome}*! Sua ficha foi recebida e conferida pelo seu núcleo.`,
-    "",
-    "“Aquele que começou em você a boa obra há de levá-la à perfeição” (Fl 1,6). Desde já estamos rezando por você e preparando tudo com muito carinho para este encontro com Deus.",
-    "",
-    "Como dizia São Padre Pio: *“Reze, espere e não se preocupe.”*",
-    "",
-    "Que Deus o abençoe. Até breve!",
-  ].join("\n");
+// ---------- mensagens do WhatsApp para a pessoa (texto editável em Sistema › Mensagens) ----------
+export function mensagemConfirmacao(nome: string, missaoNome: string, modelo?: string): string {
+  return aplicarModelo(modelo || MENSAGENS.confirmacao.padrao, { nome, primeiro_nome: primeiroNome(nome), missao: missaoNome });
 }
 
 // cartão mandado pelo WhatsApp, no lugar do impresso: nº, contra-senha e o endereço da ficha
-export function mensagemCartao(missaoNome: string, numero: string, contraSenha: string, link: string): string {
-  return [
-    "Paz e bem! 🙏",
-    "",
-    `Aqui é do *Acampamento São Padre Pio*. Esta é a sua ficha de inscrição online do *${missaoNome}*:`,
-    "",
-    `Nº da ficha: *${numero}*`,
-    `Contra-senha: *${contraSenha}*`,
-    "",
-    `Preencha em: ${link}`,
-    "",
-    "Entre com o número e a contra-senha. Tenha à mão o seu CPF e o telefone de um responsável; a ficha também pede uma selfie.",
-  ].join("\n");
+export function mensagemCartao(missaoNome: string, numero: string, contraSenha: string, link: string, modelo?: string): string {
+  return aplicarModelo(modelo || MENSAGENS.cartao.padrao, { missao: missaoNome, numero, contra_senha: contraSenha, link });
 }
 
-export function mensagemDevolucao(nome: string, missaoNome: string, motivo: string, link: string): string {
-  return [
-    `Paz e bem, ${primeiroNome(nome)}! 🙏`,
-    "",
-    `Aqui é do *Acampamento São Padre Pio*. Recebemos a sua ficha do *${missaoNome}*, mas precisamos de um ajuste:`,
-    "",
-    motivo,
-    "",
-    `Por favor, entre de novo em ${link} com o número da ficha e a contra-senha, corrija e envie. Obrigado!`,
-  ].join("\n");
+export function mensagemDevolucao(nome: string, missaoNome: string, motivo: string, link: string, modelo?: string): string {
+  return aplicarModelo(modelo || MENSAGENS.devolucao.padrao, { nome, primeiro_nome: primeiroNome(nome), missao: missaoNome, motivo, link });
 }
 
 // Número liberado (desistência, ficha apagada aqui ou no Quadrante): a ficha volta a "não preenchida" com a MESMA

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { exigirNucleo } from "@/lib/auth";
 import { fichasDoNucleo } from "@/lib/nucleo";
 import { linkFicha } from "@/lib/link";
+import { lerModelos } from "@/lib/mensagensConfig";
 import { caminhoNucleo, dataHora, lerParametros, numeroFicha } from "@/lib/regras";
 import ListaFichas from "./ListaFichas";
 
@@ -15,7 +16,7 @@ export default async function FichasDoNucleo({ params }: Props) {
   const r = await fichasDoNucleo(p.missaoId, p.nucleo);
   if (!r) notFound();
   const { missao, resumo, fichas, desistencias } = r;
-  const link = await linkFicha(missao.slug);
+  const [link, modelos] = await Promise.all([linkFicha(missao.slug), lerModelos()]);
   const cards: [string, number, string?][] = [
     ["Recebidas", resumo.recebidas],
     ["Preenchidas", resumo.preenchidas],
@@ -47,7 +48,7 @@ export default async function FichasDoNucleo({ params }: Props) {
           </div>
         ))}
       </div>
-      <ListaFichas fichas={fichas} base={caminhoNucleo(p.missaoId, p.nucleo)} missaoId={p.missaoId} nucleo={p.nucleo} missaoNome={missao.nome} link={link} />
+      <ListaFichas fichas={fichas} base={caminhoNucleo(p.missaoId, p.nucleo)} missaoId={p.missaoId} nucleo={p.nucleo} missaoNome={missao.nome} link={link} modeloCartao={modelos.cartao} />
       {desistencias.length > 0 && (
         <section className="card p-4">
           <h2 className="font-medium text-[var(--ink)]">Desistências</h2>

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { exigirNucleo } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { linkFicha } from "@/lib/link";
+import { lerModelos } from "@/lib/mensagensConfig";
 import { formatarContraSenha, mensagemCartao } from "@/lib/fichaOnlineRegras";
 import { registrar } from "@/lib/registro";
 import { caminhoNucleo, lerParametros, numeroFicha } from "@/lib/regras";
@@ -27,7 +28,7 @@ export default async function Cartoes({ params, searchParams }: Props) {
     orderBy: { numero: "asc" },
   });
   await registrar(conta, "cartoes", { missaoId: p.missaoId, nucleo: p.nucleo });
-  const link = await linkFicha(missao.slug);
+  const [link, modelos] = await Promise.all([linkFicha(missao.slug), lerModelos()]);
   const lista = fichas.map((f) => ({ numero: f.numero, contraSenha: formatarContraSenha(f.contraSenha) }));
   const base = `${caminhoNucleo(p.missaoId, p.nucleo)}/cartoes`;
 
@@ -68,7 +69,7 @@ export default async function Cartoes({ params, searchParams }: Props) {
               Preencha em: <strong>{link}</strong>
             </p>
             <p className="mt-1 text-[0.65rem] text-slate-500">Núcleo: {p.nucleo}</p>
-            <CopiarCartao texto={mensagemCartao(missao.nome, numeroFicha(c.numero), c.contraSenha, link)} />
+            <CopiarCartao texto={mensagemCartao(missao.nome, numeroFicha(c.numero), c.contraSenha, link, modelos.cartao)} />
           </div>
         ))}
       </div>

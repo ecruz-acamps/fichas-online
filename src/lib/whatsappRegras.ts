@@ -1,4 +1,5 @@
 // Regras puras do envio pelo WhatsApp (Orkesio, orkesio.com/docs), sem banco nem rede: testadas em whatsappRegras.test.ts.
+import { MENSAGENS, aplicarModelo } from "./mensagens";
 
 // Celular da ficha (só dígitos, com DDD) no formato que a Orkesio espera em "to": só dígitos, com DDI (55 + DDD + número).
 // null se não der para mandar (fixo, sem DDD, número estranho).
@@ -88,12 +89,14 @@ export function erroDaOrkesio(status: number, corpo: unknown): string {
 }
 
 // Aviso ao coordenador do núcleo quando a ficha aprovada chega ao Quadrante: dali em diante, é com a secretaria
-export function mensagemFichaNaSecretaria(f: { numero: string; nome: string | null; nucleo: string; missao: string }): string {
-  return [
-    "Paz e bem! ✅",
-    "",
-    `A ficha nº *${f.numero}*${f.nome ? ` (${f.nome})` : ""} do núcleo *${f.nucleo}*, no *${f.missao}*, está OK.`,
-    "",
-    "De agora em diante é com a secretaria: desistência ou correção desta ficha, fale com ela.",
-  ].join("\n");
+type FichaDoAviso = { numero: string; nome: string | null; nucleo: string; missao: string };
+const semNomeVazio = (t: string) => t.replace(/ \(\)/g, "");
+export function mensagemFichaNaSecretaria(f: FichaDoAviso, modelo?: string): string {
+  return semNomeVazio(aplicarModelo(modelo || MENSAGENS.secretaria.padrao, { ...f, nome: f.nome ?? "" }));
+}
+
+// Aviso ao coordenador do núcleo quando a pessoa preenche a ficha online (ou corrige a que foi devolvida)
+export function mensagemFichaPreenchida(f: FichaDoAviso & { link: string; corrigida: boolean }, modelo?: string): string {
+  const { corrigida, ...valores } = f;
+  return semNomeVazio(aplicarModelo(modelo || MENSAGENS[corrigida ? "corrigida" : "preenchida"].padrao, { ...valores, nome: f.nome ?? "" }));
 }

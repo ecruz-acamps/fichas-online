@@ -261,6 +261,7 @@ export const ACOES = {
   whatsapp: "Avisou pelo WhatsApp (automático)",
   whatsapp_falhou: "Aviso pelo WhatsApp falhou",
   whatsapp_config: "Configurou o WhatsApp",
+  mensagem_alterada: "Mudou o texto de uma mensagem",
   conta_criada: "Criou conta",
   conta_alterada: "Alterou conta",
   senha_redefinida: "Redefiniu a senha de uma conta",

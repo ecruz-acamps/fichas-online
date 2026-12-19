@@ -33,7 +33,8 @@ export default function ConfigWhatsapp({ inicial }: { inicial: Resumo }) {
         inscrição) ou a <strong>devolve</strong> para correção (com o que corrigir e o link). Usa a <strong>Orkesio</strong>: quem envia é o
         número conectado à inbox (pelo WhatsApp Web, no painel da Orkesio). Se o envio falhar, o coordenador continua com o botão de mandar
         pelo WhatsApp dele. Quando a ficha aprovada chega ao Quadrante, os coordenadores do núcleo que têm celular na
-        conta (Contas ou Minha conta) recebem o aviso de que ela está OK e que, dali em diante, é com a secretaria.
+        conta (Contas ou Minha conta) recebem o aviso de que ela está OK e que, dali em diante, é com a secretaria. Eles também
+        recebem um aviso quando a pessoa preenche a ficha, para conferir e aprovar. Os textos mudam em Sistema › Mensagens.
       </p>
       <p className="text-sm">
         Situação:{" "}

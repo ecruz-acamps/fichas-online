@@ -7,6 +7,7 @@ import { registrar } from "@/lib/registro";
 import { caminhoNucleo, COR_SITUACAO, dataHora, lerParametros, numeroFicha, ROTULO_ENVIO, ROTULO_SITUACAO, situacaoDaFicha, telefone } from "@/lib/regras";
 import { formatarContraSenha, mensagemConfirmacao } from "@/lib/fichaOnlineRegras";
 import { linkFicha } from "@/lib/link";
+import { lerModelos } from "@/lib/mensagensConfig";
 import AcoesFicha from "./AcoesFicha";
 
 type Props = { params: Promise<{ missao: string; nucleo: string; numero: string }> };
@@ -45,7 +46,7 @@ export default async function FichaCompleta({ params }: Props) {
   const situacao = situacaoDaFicha(f.status, desistiu, f.usadaNoPapel, Boolean(f.papelEm));
   const d = lerDados(f.dados);
   if (d) await registrar(conta, "viu_ficha", { missaoId: p.missaoId, nucleo: p.nucleo, numero: p.numero });
-  const link = await linkFicha(f.missao.slug);
+  const [link, modelos] = await Promise.all([linkFicha(f.missao.slug), lerModelos()]);
   const whatsapp = (texto: string) => (f.celular ? `https://wa.me/55${f.celular}?text=${encodeURIComponent(texto)}` : null);
   const api = `/api/m/${p.missaoId}/${encodeURIComponent(p.nucleo)}/${p.numero}`;
 
@@ -96,8 +97,8 @@ export default async function FichaCompleta({ params }: Props) {
         contraSenha={f.status === "APROVADA" ? null : formatarContraSenha(f.contraSenha)}
         nome={d?.nome ?? null}
         admin={conta.admin}
-        whatsappAprovada={d ? whatsapp(mensagemConfirmacao(d.nome, f.missao.nome)) : null}
-        textoDevolucao={d ? { nome: d.nome, missao: f.missao.nome, link } : null}
+        whatsappAprovada={d ? whatsapp(mensagemConfirmacao(d.nome, f.missao.nome, modelos.confirmacao)) : null}
+        textoDevolucao={d ? { nome: d.nome, missao: f.missao.nome, link, modelo: modelos.devolucao } : null}
         celular={f.celular}
         envio={f.envio}
       />

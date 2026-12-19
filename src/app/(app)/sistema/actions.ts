@@ -2,6 +2,9 @@
 
 import { exigirAdmin } from "@/lib/auth";
 import { registrar } from "@/lib/registro";
+import { revalidatePath } from "next/cache";
+import { MENSAGENS, TIPOS_MENSAGEM, validarModelo, type TipoMensagem } from "@/lib/mensagens";
+import { salvarModelo } from "@/lib/mensagensConfig";
 import { enviarTextoWhatsapp, lerConfigWhatsapp, resumoConfigWhatsapp, salvarConfigWhatsapp, statusWhatsapp } from "@/lib/whatsapp";
 import { lerEnderecoOrkesio, lerInboxId, numeroWhatsapp } from "@/lib/whatsappRegras";
 import {
@@ -75,4 +78,21 @@ export async function mensagemTesteWhatsappAction(celular: string): Promise<Esta
   if (!r.ok) return { erro: r.erro };
   await registrar(conta, "whatsapp", { detalhe: `mensagem de teste para ${numero}` });
   return { ok: "Mensagem de teste enviada. Confira no celular." };
+}
+
+// ---------- Sistema › Mensagens ----------
+export async function salvarMensagemAction(tipo: TipoMensagem, texto: string | null): Promise<{ ok?: string; erro?: string }> {
+  const conta = await exigirAdmin();
+  if (!TIPOS_MENSAGEM.includes(tipo)) return { erro: "Mensagem desconhecida." };
+  if (texto === null) {
+    await salvarModelo(tipo, null);
+    await registrar(conta, "mensagem_alterada", { detalhe: `${MENSAGENS[tipo].titulo}: voltou ao texto padrão` });
+  } else {
+    const v = validarModelo(tipo, texto);
+    if (!v.ok) return { erro: v.erro };
+    await salvarModelo(tipo, v.texto === MENSAGENS[tipo].padrao ? null : v.texto);
+    await registrar(conta, "mensagem_alterada", { detalhe: `${MENSAGENS[tipo].titulo}: texto novo` });
+  }
+  revalidatePath("/", "layout");
+  return { ok: texto === null ? "Voltou ao texto padrão." : "Texto salvo." };
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { erroDaOrkesio, erroDeRedeOrkesio, falhouAntesDeEnviar, lerEnderecoOrkesio, lerInboxId, mascararToken, mensagemFichaNaSecretaria, numeroWhatsapp } from "./whatsappRegras";
+import { erroDaOrkesio, erroDeRedeOrkesio, falhouAntesDeEnviar, lerEnderecoOrkesio, lerInboxId, mascararToken, mensagemFichaNaSecretaria, mensagemFichaPreenchida, numeroWhatsapp } from "./whatsappRegras";
 
 test("WhatsApp: celular da ficha vira 55 + DDD + número; fixo e sem DDD ficam de fora", () => {
   assert.equal(numeroWhatsapp("48999990000"), "5548999990000");
@@ -68,4 +68,13 @@ test("WhatsApp: só tenta de novo quando o pedido nem saiu do servidor", () => {
   assert.equal(falhouAntesDeEnviar(falha("ECONNREFUSED")), true);
   assert.equal(falhouAntesDeEnviar(falha("ECONNRESET")), false); // pode ter saído: não repete
   assert.equal(falhouAntesDeEnviar(Object.assign(new Error("x"), { name: "TimeoutError" })), false);
+});
+
+test("WhatsApp: aviso ao coordenador de ficha preenchida ou corrigida", () => {
+  const base = { numero: "012", nome: "Ana", nucleo: "PONTE", missao: "Senior 25", link: "https://app/m/1/PONTE/12" };
+  const t = mensagemFichaPreenchida({ ...base, corrigida: false });
+  assert.match(t, /ficha nº \*012\* \(Ana\) do núcleo \*PONTE\*, no \*Senior 25\*, está preenchida\./);
+  assert.match(t, /Veja se está tudo OK e encaminhe para a secretaria/);
+  assert.ok(t.endsWith("https://app/m/1/PONTE/12"));
+  assert.match(mensagemFichaPreenchida({ ...base, corrigida: true }), /foi corrigida e enviada de novo/);
 });

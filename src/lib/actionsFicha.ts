@@ -2,12 +2,16 @@
 
 // Ficha pública (/ficha/[slug]): o neocampista entra com o nº da ficha e a contra-senha do cartão e preenche.
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { linkApp } from "./link";
+import { avisarCoordenadoresFichaPreenchida } from "./whatsapp";
 import { agendarEnvio } from "./envio";
 import { db } from "./db";
 import { excedeuLimite, ipDoCliente, limparLimite } from "./rateLimit";
 import { lerSelfie } from "./selfie";
 import { buscarCepServicos, cepDeTexto, type ResultadoCep } from "./cep";
 import { cpfEmOutraFicha, fichaPelaContraSenha, lerDados } from "./fichas";
+import { caminhoFicha } from "./regras";
 import { numeroFicha, podeEditar, validarFichaOnline, type DadosFichaOnline } from "./fichaOnlineRegras";
 
 const texto = (formData: FormData, k: string) => String(formData.get(k) ?? "");
@@ -107,5 +111,12 @@ export async function enviarFichaOnline(_prev: unknown, formData: FormData): Pro
   });
   revalidatePath("/m", "layout");
   agendarEnvio();
+  // avisa os coordenadores do núcleo quando a ficha passa a esperar a conferência (preenchida pela primeira vez ou
+  // corrigida depois de devolvida); quem só ajusta a ficha que já está esperando não gera aviso novo
+  if (ficha.status !== "ENVIADA") {
+    const link = await linkApp(caminhoFicha(missao.id, ficha.nucleo, ficha.numero));
+    const corrigida = ficha.status === "DEVOLVIDA";
+    after(() => avisarCoordenadoresFichaPreenchida(ficha.id, link, corrigida));
+  }
   return { ok: true, nome: d.nome };
 }
