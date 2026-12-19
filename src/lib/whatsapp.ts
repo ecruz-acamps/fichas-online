@@ -8,6 +8,8 @@ import { db } from "./db";
 import { registrar } from "./registro";
 import { linkFicha } from "./link";
 import { lerDados } from "./fichas";
+import { lerModelos } from "./mensagensConfig";
+import type { Modelos } from "./mensagens";
 import { numeroFicha, mensagemConfirmacao, mensagemDevolucao } from "./fichaOnlineRegras";
 import { erroDaOrkesio, erroDeRedeOrkesio, falhouAntesDeEnviar, mascararToken, mensagemFichaNaSecretaria, mensagemFichaPreenchida, numeroWhatsapp } from "./whatsappRegras";
 
@@ -128,10 +130,11 @@ export async function avisarFichaPorWhatsapp(
     if (!d || !numero) {
       return { enviado: false, texto: "A ficha não tem um celular válido para o aviso automático. Avise a pessoa pelo botão abaixo." };
     }
+    const modelos = await lerModelos();
     const texto =
       tipo === "aprovada"
-        ? mensagemConfirmacao(d.nome, f.missao.nome)
-        : mensagemDevolucao(d.nome, f.missao.nome, f.motivoDevolucao ?? "", await linkFicha(f.missao.slug));
+        ? mensagemConfirmacao(d.nome, f.missao.nome, modelos.confirmacao)
+        : mensagemDevolucao(d.nome, f.missao.nome, f.motivoDevolucao ?? "", await linkFicha(f.missao.slug), modelos.devolucao);
     const r = await enviarTextoWhatsapp(numero, texto, config);
     if (r.ok) {
       await registrar(conta, "whatsapp", { ...onde, detalhe: `ficha ${tipo} · nº ${numeroFicha(f.numero)} · ${f.nome ?? ""}` });
@@ -150,7 +153,7 @@ export async function avisarFichaPorWhatsapp(
 async function avisarCoordenadores(
   fichaId: number,
   oQue: string,
-  montar: (f: { numero: string; nome: string | null; nucleo: string; missao: string }) => string,
+  montar: (f: { numero: string; nome: string | null; nucleo: string; missao: string }, modelos: Modelos) => string,
 ): Promise<void> {
   try {
     const config = await lerConfigWhatsapp();
@@ -163,7 +166,7 @@ async function avisarCoordenadores(
     });
     if (!contas.length) return;
     const onde = { missaoId: f.missaoId, nucleo: f.nucleo, numero: f.numero };
-    const texto = montar({ numero: numeroFicha(f.numero), nome: f.nome, nucleo: f.nucleo, missao: f.missao.nome });
+    const texto = montar({ numero: numeroFicha(f.numero), nome: f.nome, nucleo: f.nucleo, missao: f.missao.nome }, await lerModelos());
     for (const c of contas) {
       const numero = numeroWhatsapp(c.celular);
       if (!numero) continue;
@@ -178,10 +181,12 @@ async function avisarCoordenadores(
 
 // O Quadrante recebeu a ficha aprovada: dali em diante é com a secretaria
 export function avisarCoordenadoresFichaNaSecretaria(fichaId: number): Promise<void> {
-  return avisarCoordenadores(fichaId, "na secretaria", mensagemFichaNaSecretaria);
+  return avisarCoordenadores(fichaId, "na secretaria", (f, m) => mensagemFichaNaSecretaria(f, m.secretaria));
 }
 
 // A pessoa preencheu a ficha online (ou corrigiu a devolvida): o núcleo confere e aprova
 export function avisarCoordenadoresFichaPreenchida(fichaId: number, link: string, corrigida: boolean): Promise<void> {
-  return avisarCoordenadores(fichaId, corrigida ? "corrigida pela pessoa" : "preenchida", (f) => mensagemFichaPreenchida({ ...f, link, corrigida }));
+  return avisarCoordenadores(fichaId, corrigida ? "corrigida pela pessoa" : "preenchida", (f, m) =>
+    mensagemFichaPreenchida({ ...f, link, corrigida }, corrigida ? m.corrigida : m.preenchida),
+  );
 }

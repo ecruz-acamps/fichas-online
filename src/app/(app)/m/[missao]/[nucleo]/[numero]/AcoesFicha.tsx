@@ -17,7 +17,7 @@ type Props = {
   nome: string | null;
   admin: boolean;
   whatsappAprovada: string | null; // link do WhatsApp com a mensagem de confirmação
-  textoDevolucao: { nome: string; missao: string; link: string } | null;
+  textoDevolucao: { nome: string; missao: string; link: string; modelo: string } | null;
   celular: string | null;
   envio: string | null; // envio ao Quadrante da ficha aprovada
 };
@@ -85,7 +85,7 @@ export default function AcoesFicha(p: Props) {
               setWhats(
                 r?.whatsapp?.enviado || !p.textoDevolucao
                   ? null
-                  : wa(p.celular, mensagemDevolucao(p.textoDevolucao.nome, p.textoDevolucao.missao, m, p.textoDevolucao.link)),
+                  : wa(p.celular, mensagemDevolucao(p.textoDevolucao.nome, p.textoDevolucao.missao, m, p.textoDevolucao.link, p.textoDevolucao.modelo)),
               );
             });
           }}

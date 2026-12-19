@@ -151,6 +151,14 @@ Quando o Quadrante recebe a ficha aprovada, cada coordenador do núcleo (conta a
 **celular** em Contas ou em Minha conta) recebe: "A ficha nº XXX (nome) do núcleo ... está OK. De agora em diante é
 com a secretaria". Vai uma vez por ficha (um reenvio ao Quadrante não repete); conta sem celular não recebe.
 
+Quando a pessoa envia a ficha online, os coordenadores **daquele núcleo** recebem "A ficha nº XXX (nome) ... está
+preenchida. Veja se está tudo OK e encaminhe para a secretaria", com o link da conferência (se a ficha tinha sido
+devolvida, o texto diz que foi corrigida). Ajuste na ficha que já espera a conferência não repete o aviso.
+
+**Textos das mensagens:** em **Sistema › Mensagens** o administrador muda o texto de cada mensagem (cartão, ficha
+aprovada, devolvida, preenchida, corrigida e na secretaria), com prévia e campos como `{numero}`, `{nome}`,
+`{nucleo}` e `{link}`. **Voltar ao padrão** desfaz. Os textos ficam na tabela `Configuracao` (`msg_<tipo>`).
+
 Para ligar, o administrador vai em **Sistema › WhatsApp**:
 1. **Endereço da conta** (o subdomínio basta: `equipe`, de `equipe.orkesio.dev`), **token da inbox** e **ID da inbox**
    (os dois no painel da Orkesio);
