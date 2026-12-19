@@ -71,7 +71,7 @@ export async function mensagemTesteWhatsappAction(celular: string): Promise<Esta
   const conta = await exigirAdmin();
   const numero = numeroWhatsapp(celular);
   if (!numero) return { erro: "Informe um celular com DDD, ex.: (48) 99999-0000." };
-  const r = await enviarTextoWhatsapp(numero, `Paz e bem! 🙏 Mensagem de teste do app dos núcleos, enviada por ${conta.nome}. O WhatsApp está funcionando.`);
+  const r = await enviarTextoWhatsapp(numero, `Paz e bem! 🙏 Mensagem de teste do app dos núcleos. O WhatsApp está funcionando.`);
   if (!r.ok) return { erro: r.erro };
   await registrar(conta, "whatsapp", { detalhe: `mensagem de teste para ${numero}` });
   return { ok: "Mensagem de teste enviada. Confira no celular." };
