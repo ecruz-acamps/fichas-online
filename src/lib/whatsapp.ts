@@ -9,7 +9,7 @@ import { registrar } from "./registro";
 import { linkFicha } from "./link";
 import { lerDados } from "./fichas";
 import { numeroFicha, mensagemConfirmacao, mensagemDevolucao } from "./fichaOnlineRegras";
-import { erroDaOrkesio, mascararToken, mensagemFichaNaSecretaria, numeroWhatsapp } from "./whatsappRegras";
+import { erroDaOrkesio, erroDeRedeOrkesio, mascararToken, mensagemFichaNaSecretaria, numeroWhatsapp } from "./whatsappRegras";
 
 const CHAVES = { url: "whatsapp_url", token: "whatsapp_token", inbox: "whatsapp_inbox", ativo: "whatsapp_ativo" } as const;
 const TEMPO_MAXIMO = 20_000;
@@ -54,8 +54,9 @@ async function chamar(c: ConfigWhatsapp, metodo: "GET" | "POST", rota: string, c
     if (!r.ok) return { ok: false, erro: erroDaOrkesio(r.status, json) };
     return { ok: true, corpo: json };
   } catch (e) {
-    const timeout = (e as Error)?.name === "TimeoutError";
-    return { ok: false, erro: timeout ? "A Orkesio não respondeu a tempo." : "Não foi possível falar com a Orkesio (endereço da conta certo?)." };
+    const erro = erroDeRedeOrkesio(e, c.url);
+    console.warn(`[whatsapp] ${metodo} ${rota}: ${erro}`);
+    return { ok: false, erro };
   }
 }
 
