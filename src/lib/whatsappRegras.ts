@@ -29,6 +29,13 @@ export function lerEnderecoOrkesio(bruto: string): { url: string } | { erro: str
   return { url: u.origin };
 }
 
+// falha antes de a conexão abrir: o pedido não saiu do servidor, então tentar de novo não manda a mensagem em dobro
+// (a conta da Orkesio responde em mais de um IP; uma tentativa nova pode cair em outro)
+const ANTES_DE_ENVIAR = ["UND_ERR_CONNECT_TIMEOUT", "ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "EAI_AGAIN"];
+export function falhouAntesDeEnviar(e: unknown): boolean {
+  return ANTES_DE_ENVIAR.includes(String((e as { cause?: { code?: string } } | null)?.cause?.code ?? ""));
+}
+
 // fetch que nem chegou a ter resposta: o Node põe o motivo em e.cause.code (DNS, conexão, certificado)
 export function erroDeRedeOrkesio(e: unknown, url: string): string {
   const err = e as { name?: string; message?: string; cause?: { code?: string; message?: string } } | null;

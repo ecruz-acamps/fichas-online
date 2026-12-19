@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { erroDaOrkesio, erroDeRedeOrkesio, lerEnderecoOrkesio, lerInboxId, mascararToken, mensagemFichaNaSecretaria, numeroWhatsapp } from "./whatsappRegras";
+import { erroDaOrkesio, erroDeRedeOrkesio, falhouAntesDeEnviar, lerEnderecoOrkesio, lerInboxId, mascararToken, mensagemFichaNaSecretaria, numeroWhatsapp } from "./whatsappRegras";
 
 test("WhatsApp: celular da ficha vira 55 + DDD + número; fixo e sem DDD ficam de fora", () => {
   assert.equal(numeroWhatsapp("48999990000"), "5548999990000");
@@ -60,4 +60,12 @@ test("WhatsApp: falha de rede mostra o motivo", () => {
   assert.match(erroDeRedeOrkesio(falha("UNABLE_TO_VERIFY_LEAF_SIGNATURE"), u), /certificado/i);
   assert.match(erroDeRedeOrkesio(falha("EPROTO"), u), /\(EPROTO\)/);
   assert.match(erroDeRedeOrkesio(Object.assign(new Error("x"), { name: "TimeoutError" }), u), /a tempo/);
+});
+
+test("WhatsApp: só tenta de novo quando o pedido nem saiu do servidor", () => {
+  const falha = (code: string) => Object.assign(new TypeError("fetch failed"), { cause: { code } });
+  assert.equal(falhouAntesDeEnviar(falha("UND_ERR_CONNECT_TIMEOUT")), true);
+  assert.equal(falhouAntesDeEnviar(falha("ECONNREFUSED")), true);
+  assert.equal(falhouAntesDeEnviar(falha("ECONNRESET")), false); // pode ter saído: não repete
+  assert.equal(falhouAntesDeEnviar(Object.assign(new Error("x"), { name: "TimeoutError" })), false);
 });

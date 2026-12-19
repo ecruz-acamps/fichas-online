@@ -9,7 +9,7 @@ import { registrar } from "./registro";
 import { linkFicha } from "./link";
 import { lerDados } from "./fichas";
 import { numeroFicha, mensagemConfirmacao, mensagemDevolucao } from "./fichaOnlineRegras";
-import { erroDaOrkesio, erroDeRedeOrkesio, mascararToken, mensagemFichaNaSecretaria, numeroWhatsapp } from "./whatsappRegras";
+import { erroDaOrkesio, erroDeRedeOrkesio, falhouAntesDeEnviar, mascararToken, mensagemFichaNaSecretaria, numeroWhatsapp } from "./whatsappRegras";
 
 const CHAVES = { url: "whatsapp_url", token: "whatsapp_token", inbox: "whatsapp_inbox", ativo: "whatsapp_ativo" } as const;
 const TEMPO_MAXIMO = 20_000;
@@ -40,23 +40,29 @@ export async function salvarConfigWhatsapp(dados: { url: string; token: string |
 
 type Resposta = { ok: true; corpo: unknown } | { ok: false; erro: string };
 
+const TENTATIVAS = 3;
+
 async function chamar(c: ConfigWhatsapp, metodo: "GET" | "POST", rota: string, corpo?: unknown): Promise<Resposta> {
   if (!c.url || !c.token || !c.inbox) return { ok: false, erro: "WhatsApp não configurado (Sistema › WhatsApp)." };
-  try {
-    const r = await fetch(`${c.url}${rota}`, {
-      method: metodo,
-      headers: { token: c.token, inboxid: c.inbox, Accept: "application/json", ...(corpo ? { "Content-Type": "application/json" } : {}) },
-      body: corpo ? JSON.stringify(corpo) : undefined,
-      signal: AbortSignal.timeout(TEMPO_MAXIMO),
-      cache: "no-store",
-    });
-    const json = await r.json().catch(() => null);
-    if (!r.ok) return { ok: false, erro: erroDaOrkesio(r.status, json) };
-    return { ok: true, corpo: json };
-  } catch (e) {
-    const erro = erroDeRedeOrkesio(e, c.url);
-    console.warn(`[whatsapp] ${metodo} ${rota}: ${erro}`);
-    return { ok: false, erro };
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      const r = await fetch(`${c.url}${rota}`, {
+        method: metodo,
+        headers: { token: c.token, inboxid: c.inbox, Accept: "application/json", ...(corpo ? { "Content-Type": "application/json" } : {}) },
+        body: corpo ? JSON.stringify(corpo) : undefined,
+        signal: AbortSignal.timeout(TEMPO_MAXIMO),
+        cache: "no-store",
+      });
+      const json = await r.json().catch(() => null);
+      if (!r.ok) return { ok: false, erro: erroDaOrkesio(r.status, json) };
+      if (tentativa > 1) console.warn(`[whatsapp] ${metodo} ${rota}: deu certo na tentativa ${tentativa}`);
+      return { ok: true, corpo: json };
+    } catch (e) {
+      const erro = erroDeRedeOrkesio(e, c.url);
+      console.warn(`[whatsapp] ${metodo} ${rota} (tentativa ${tentativa} de ${TENTATIVAS}): ${erro}`);
+      if (tentativa >= TENTATIVAS || !falhouAntesDeEnviar(e)) return { ok: false, erro };
+      await new Promise((r) => setTimeout(r, 500));
+    }
   }
 }
 
