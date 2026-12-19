@@ -29,6 +29,25 @@ export function lerEnderecoOrkesio(bruto: string): { url: string } | { erro: str
   return { url: u.origin };
 }
 
+// fetch que nem chegou a ter resposta: o Node põe o motivo em e.cause.code (DNS, conexão, certificado)
+export function erroDeRedeOrkesio(e: unknown, url: string): string {
+  const err = e as { name?: string; message?: string; cause?: { code?: string; message?: string } } | null;
+  if (err?.name === "TimeoutError" || err?.name === "AbortError") return "A Orkesio não respondeu a tempo.";
+  const code = String(err?.cause?.code ?? "");
+  let host = url;
+  try {
+    host = new URL(url).hostname;
+  } catch {}
+  if (code === "ENOTFOUND") return `O endereço ${host} não foi encontrado: confira o endereço da conta em Sistema › WhatsApp (ex.: equipe, de equipe.orkesio.dev).`;
+  if (code === "EAI_AGAIN") return `O servidor não conseguiu consultar o DNS de ${host} agora (internet ou DNS do servidor). Tente de novo em instantes.`;
+  if (["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "EHOSTUNREACH", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET"].includes(code))
+    return `O servidor não conseguiu se conectar a ${host} (${code}): confira a internet ou o firewall do servidor.`;
+  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|TLS|SSL/i.test(code))
+    return `O certificado HTTPS de ${host} foi recusado (${code}): confira a data e hora do servidor e os certificados do sistema.`;
+  const motivo = code || err?.cause?.message || err?.message || "erro desconhecido";
+  return `Não foi possível falar com a Orkesio em ${host} (${motivo}).`;
+}
+
 // ID da inbox (cabeçalho "inboxid"): o painel da Orkesio mostra; o GET /access/me também lista
 export function lerInboxId(bruto: string): { inbox: string } | { erro: string } {
   const inbox = String(bruto ?? "").trim();

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { erroDaOrkesio, lerEnderecoOrkesio, lerInboxId, mascararToken, mensagemFichaNaSecretaria, numeroWhatsapp } from "./whatsappRegras";
+import { erroDaOrkesio, erroDeRedeOrkesio, lerEnderecoOrkesio, lerInboxId, mascararToken, mensagemFichaNaSecretaria, numeroWhatsapp } from "./whatsappRegras";
 
 test("WhatsApp: celular da ficha vira 55 + DDD + número; fixo e sem DDD ficam de fora", () => {
   assert.equal(numeroWhatsapp("48999990000"), "5548999990000");
@@ -49,4 +49,15 @@ test("WhatsApp: aviso ao coordenador de ficha que foi para a secretaria", () => 
   assert.match(t, /ficha nº \*0042\* \(Ana Souza\) do núcleo \*ANGELINA\*, no \*Senior 25\*, está OK\./);
   assert.match(t, /De agora em diante é com a secretaria/);
   assert.doesNotMatch(mensagemFichaNaSecretaria({ numero: "7", nome: null, nucleo: "X", missao: "M" }), /\(/);
+});
+
+test("WhatsApp: falha de rede mostra o motivo", () => {
+  const u = "https://equipe.orkesio.dev";
+  const falha = (code: string) => Object.assign(new TypeError("fetch failed"), { cause: { code } });
+  assert.match(erroDeRedeOrkesio(falha("ENOTFOUND"), u), /equipe\.orkesio\.dev não foi encontrado/);
+  assert.match(erroDeRedeOrkesio(falha("EAI_AGAIN"), u), /DNS/);
+  assert.match(erroDeRedeOrkesio(falha("ECONNREFUSED"), u), /firewall/);
+  assert.match(erroDeRedeOrkesio(falha("UNABLE_TO_VERIFY_LEAF_SIGNATURE"), u), /certificado/i);
+  assert.match(erroDeRedeOrkesio(falha("EPROTO"), u), /\(EPROTO\)/);
+  assert.match(erroDeRedeOrkesio(Object.assign(new Error("x"), { name: "TimeoutError" }), u), /a tempo/);
 });
