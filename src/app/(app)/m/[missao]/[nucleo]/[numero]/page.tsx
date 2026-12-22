@@ -114,6 +114,8 @@ export default async function FichaCompleta({ params }: Props) {
           fichaId={f.id}
           admin={conta.admin}
           comprovantesLigados={Boolean(comprovantesLigados)}
+          pagoNoQuadrante={f.pagoNoQuadrante}
+          erroQuadrante={f.pagamentoErro}
           conferido={f.pagamentoConferidoEm ? { em: dataHora(f.pagamentoConferidoEm.toISOString()), por: f.pagamentoConferidoPor } : null}
           comprovantes={f.comprovantes.map((c) => ({
             id: c.id,

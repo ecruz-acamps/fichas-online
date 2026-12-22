@@ -10,6 +10,7 @@ import "server-only";
 import { db } from "./db";
 import { registrar } from "./registro";
 import { numeroFicha } from "./fichaOnlineRegras";
+import { rodarFila } from "./envio";
 import { chamar, enviarTextoWhatsapp, lerConfigWhatsapp, pronta, type ConfigWhatsapp } from "./whatsapp";
 import {
   celularesPossiveis,
@@ -172,6 +173,9 @@ export async function processarEvento(ev: Evento): Promise<void> {
     const celulares = celularesPossiveis(telefone);
     if (ehComprovante(m.type, m.mime_type)) await receberArquivo(w, m, telefone, celulares);
     else if (m.type === "text") await receberTexto(w, m, telefone, celulares);
+    else return;
+    void rodarFila(); // ficha já no Quadrante: o comprovante vai para lá
+
   } catch (e) {
     console.warn(`[comprovantes] evento ${ev.id ?? "?"} não processado: ${(e as Error).message}`);
   }

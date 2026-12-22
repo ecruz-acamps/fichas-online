@@ -10,10 +10,15 @@ import { linkApp } from "./link";
 import { desligarComprovantes, ligarComprovantes } from "./comprovantes";
 import { numeroFicha } from "./fichaOnlineRegras";
 import { telefone } from "./regras";
+import { agendarEnvio } from "./envio";
 
 type Estado = { ok?: string; erro?: string };
 
-const atualizar = () => revalidatePath("/", "layout");
+// telas de novo e, se a ficha já está no Quadrante, o pagamento vai para lá
+const atualizar = () => {
+  revalidatePath("/", "layout");
+  agendarEnvio();
+};
 
 export async function ligarComprovantesAction(): Promise<Estado> {
   const conta = await exigirAdmin();

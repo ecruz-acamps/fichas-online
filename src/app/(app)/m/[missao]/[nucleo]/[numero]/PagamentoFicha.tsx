@@ -23,6 +23,8 @@ export default function PagamentoFicha(p: {
   conferido: { em: string; por: string | null } | null;
   comprovantes: ComprovanteTela[];
   comprovantesLigados: boolean;
+  pagoNoQuadrante: boolean; // "OK - PAGO" no Quadrante: a secretaria conferiu (ou o conferido daqui chegou lá)
+  erroQuadrante: string | null;
 }) {
   const [msg, setMsg] = useState<{ ok?: string; erro?: string } | null>(null);
   const [ocupado, iniciar] = useTransition();
@@ -37,6 +39,11 @@ export default function PagamentoFicha(p: {
           <span className="text-[var(--success)]">
             <strong>Pagamento conferido</strong> em {p.conferido.em}
             {p.conferido.por && <> por {p.conferido.por}</>}.
+          </span>
+        ) : p.pagoNoQuadrante ? (
+          <span className="text-[var(--success)]">
+            <strong>Pago</strong>: a secretaria conferiu o pagamento no
+            Quadrante.
           </span>
         ) : p.comprovantes.length ? (
           <span className="text-[var(--amber)]">
@@ -105,6 +112,16 @@ export default function PagamentoFicha(p: {
             : "Marcar pagamento conferido"}
         </button>
       }
+      {p.conferido && p.pagoNoQuadrante && (
+        <p className="text-xs text-[var(--ink-soft)]">
+          No Quadrante a ficha está OK - PAGO.
+        </p>
+      )}
+      {p.erroQuadrante && (
+        <p className="text-xs text-[var(--signal)]">
+          O pagamento ainda não chegou ao Quadrante: {p.erroQuadrante}
+        </p>
+      )}
       {msg?.ok && <p className="text-sm text-[var(--success)]">{msg.ok}</p>}
       {msg?.erro && <p className="text-sm text-[var(--signal)]">{msg.erro}</p>}
     </section>

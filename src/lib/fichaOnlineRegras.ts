@@ -249,5 +249,5 @@ export const FICHA_ONLINE_LIBERADA = {
   status: "DISPONIVEL",
   nome: null, cpf: null, celular: null, dados: null, enviadaEm: null, ipEnvio: null, aceiteEm: null,
   motivoDevolucao: null, aprovadaEm: null, aprovadaPor: null, envio: null, envioErro: null, envioTentativas: 0, enviadaQuadranteEm: null,
-  pagamentoConferidoEm: null, pagamentoConferidoPor: null,
+  pagamentoConferidoEm: null, pagamentoConferidoPor: null, pagamentoEnviado: null, pagamentoErro: null, pagoNoQuadrante: false,
 } as const;

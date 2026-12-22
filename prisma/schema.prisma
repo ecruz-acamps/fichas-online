@@ -116,6 +116,11 @@ model Ficha {
   // pagamento: o comprovante chega pelo WhatsApp (src/lib/comprovantes.ts); o administrador confere no extrato
   pagamentoConferidoEm  DateTime?
   pagamentoConferidoPor String?
+  // pagamento no Quadrante (src/lib/envio.ts): o que já foi mandado ("<id do comprovante>|<conferido>"), a última falha,
+  // e se lá a ficha está "OK - PAGO" (a secretaria conferiu, ou o núcleo por aqui)
+  pagamentoEnviado String?
+  pagamentoErro    String?
+  pagoNoQuadrante  Boolean   @default(false)
 
   missao       Missao        @relation(fields: [missaoId], references: [id])
   selfie       FichaSelfie?
