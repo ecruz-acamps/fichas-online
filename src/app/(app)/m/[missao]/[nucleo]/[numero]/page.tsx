@@ -9,6 +9,8 @@ import { formatarContraSenha, mensagemConfirmacao } from "@/lib/fichaOnlineRegra
 import { linkFicha } from "@/lib/link";
 import { lerModelos } from "@/lib/mensagensConfig";
 import AcoesFicha from "./AcoesFicha";
+import PagamentoFicha from "./PagamentoFicha";
+import { whatsappDosComprovantes } from "@/lib/comprovantes";
 
 type Props = { params: Promise<{ missao: string; nucleo: string; numero: string }> };
 
@@ -38,7 +40,11 @@ export default async function FichaCompleta({ params }: Props) {
   const conta = await exigirNucleo(p.nucleo);
   const f = await db.ficha.findUnique({
     where: { missaoId_numero: { missaoId: p.missaoId, numero: p.numero } },
-    include: { missao: true, selfie: { select: { fichaId: true } } },
+    include: {
+      missao: true,
+      selfie: { select: { fichaId: true } },
+      comprovantes: { select: { id: true, recebidoEm: true, celular: true, nomeContato: true, texto: true, tipo: true, ligadoPor: true }, orderBy: { recebidoEm: "asc" } },
+    },
   });
   if (!f || f.nucleo !== p.nucleo) notFound();
   const desistiu =
@@ -46,7 +52,7 @@ export default async function FichaCompleta({ params }: Props) {
   const situacao = situacaoDaFicha(f.status, desistiu, f.usadaNoPapel, Boolean(f.papelEm));
   const d = lerDados(f.dados);
   if (d) await registrar(conta, "viu_ficha", { missaoId: p.missaoId, nucleo: p.nucleo, numero: p.numero });
-  const [link, modelos] = await Promise.all([linkFicha(f.missao.slug), lerModelos()]);
+  const [link, modelos, comprovantesLigados] = await Promise.all([linkFicha(f.missao.slug), lerModelos(), whatsappDosComprovantes()]);
   const whatsapp = (texto: string) => (f.celular ? `https://wa.me/55${f.celular}?text=${encodeURIComponent(texto)}` : null);
   const api = `/api/m/${p.missaoId}/${encodeURIComponent(p.nucleo)}/${p.numero}`;
 
@@ -102,6 +108,23 @@ export default async function FichaCompleta({ params }: Props) {
         celular={f.celular}
         envio={f.envio}
       />
+
+      {(d || f.comprovantes.length > 0) && (
+        <PagamentoFicha
+          fichaId={f.id}
+          admin={conta.admin}
+          comprovantesLigados={Boolean(comprovantesLigados)}
+          conferido={f.pagamentoConferidoEm ? { em: dataHora(f.pagamentoConferidoEm.toISOString()), por: f.pagamentoConferidoPor } : null}
+          comprovantes={f.comprovantes.map((c) => ({
+            id: c.id,
+            recebidoEm: dataHora(c.recebidoEm.toISOString()),
+            de: [telefone(c.celular.replace(/^55/, "")), c.nomeContato].filter(Boolean).join(" · "),
+            texto: c.texto,
+            pdf: c.tipo === "application/pdf",
+            ligadoPor: c.ligadoPor,
+          }))}
+        />
+      )}
 
       {d && (
         <>

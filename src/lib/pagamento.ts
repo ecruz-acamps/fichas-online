@@ -4,10 +4,12 @@ import "server-only";
 import QRCode from "qrcode";
 import { db } from "./db";
 import { chaveLegivel, favorecidoLegivel, lerPix } from "./pix";
+import { whatsappDosComprovantes } from "./comprovantes";
 
 const CHAVE = "pix_codigo";
 
-export type PixDaFicha = { codigo: string; chave: string; favorecido: string; qr: string };
+// whatsapp: número (55...) para onde mandar o comprovante, se o recebimento pelo WhatsApp está ligado
+export type PixDaFicha = { codigo: string; chave: string; favorecido: string; qr: string; whatsapp: string | null };
 
 export async function lerCodigoPix(): Promise<string | null> {
   const l = await db.configuracao.findUnique({ where: { chave: CHAVE } });
@@ -22,11 +24,15 @@ export async function salvarCodigoPix(codigo: string | null) {
 export async function pixDaFicha(): Promise<PixDaFicha | null> {
   const r = lerPix(await lerCodigoPix());
   if (!r.ok) return null;
-  const svg = await QRCode.toString(r.pix.codigo, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+  const [svg, whatsapp] = await Promise.all([
+    QRCode.toString(r.pix.codigo, { type: "svg", margin: 1, errorCorrectionLevel: "M" }),
+    whatsappDosComprovantes(),
+  ]);
   return {
     codigo: r.pix.codigo,
     chave: chaveLegivel(r.pix.chave),
     favorecido: favorecidoLegivel(r.pix.favorecido),
     qr: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+    whatsapp,
   };
 }

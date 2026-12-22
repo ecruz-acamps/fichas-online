@@ -10,7 +10,7 @@ export async function fichasDoNucleo(missaoId: number, nucleo: string) {
   const [fichas, desistencias] = await Promise.all([
     db.ficha.findMany({
       where: { missaoId, nucleo },
-      select: { numero: true, status: true, nome: true, celular: true, enviadaEm: true, aprovadaEm: true, motivoDevolucao: true, envio: true, usadaNoPapel: true, papelEm: true, contraSenha: true },
+      select: { numero: true, status: true, nome: true, celular: true, enviadaEm: true, aprovadaEm: true, motivoDevolucao: true, envio: true, usadaNoPapel: true, papelEm: true, contraSenha: true, pagamentoConferidoEm: true, _count: { select: { comprovantes: true } } },
       orderBy: { numero: "asc" },
     }),
     db.desistencia.findMany({ where: { missaoId, nucleo }, orderBy: { desistiuEm: "desc" } }),
@@ -29,6 +29,7 @@ export async function fichasDoNucleo(missaoId: number, nucleo: string) {
     envio: f.envio,
     contraSenha: situacao === "APROVADA" || situacao === "USADA_NO_PAPEL" ? null : formatarContraSenha(f.contraSenha),
     papelNoQuadrante: f.usadaNoPapel,
+    pagamento: f.pagamentoConferidoEm ? "CONFERIDO" : f._count.comprovantes ? "COMPROVANTE" : null,
     };
   });
   return { missao, fichas: lista, desistencias, resumo: resumoDoNucleo(lista.map((l) => l.situacao), desistencias.length) };

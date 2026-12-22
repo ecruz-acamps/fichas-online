@@ -6,7 +6,7 @@ import { db } from "./db";
 import { FICHA_ONLINE_LIBERADA, gerarContraSenha, normalizarContraSenha, numeroFicha, TAMANHO_CONTRA_SENHA, type DadosFichaOnline } from "./fichaOnlineRegras";
 import { gerarPdfFichaOnline } from "./pdfFichaOnline";
 
-type Db = Pick<PrismaClient, "ficha" | "fichaSelfie">;
+type Db = Pick<PrismaClient, "ficha" | "fichaSelfie" | "comprovante" | "comprovanteContexto">;
 
 export const novaContraSenha = () => gerarContraSenha((max) => crypto.randomInt(max));
 
@@ -57,6 +57,9 @@ export async function liberarNumero(tx: Db, missaoId: number, numero: number) {
   const ficha = await tx.ficha.findUnique({ where: { missaoId_numero: { missaoId, numero } }, select: { id: true, status: true } });
   if (!ficha || ficha.status === "DISPONIVEL") return false;
   await tx.fichaSelfie.deleteMany({ where: { fichaId: ficha.id } });
+  // comprovantes da pessoa anterior saem da ficha e vão para "Comprovantes sem ficha" (o administrador decide)
+  await tx.comprovante.updateMany({ where: { fichaId: ficha.id }, data: { fichaId: null, ligadoPor: "tirado da ficha: nº liberado" } });
+  await tx.comprovanteContexto.deleteMany({ where: { fichaId: ficha.id } });
   await tx.ficha.update({ where: { id: ficha.id }, data: FICHA_ONLINE_LIBERADA });
   return true;
 }

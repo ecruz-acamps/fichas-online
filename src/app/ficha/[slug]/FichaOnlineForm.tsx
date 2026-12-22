@@ -91,7 +91,7 @@ export default function FichaOnlineForm({ missao, pix }: { missao: Missao; pix: 
           Obrigado, {enviada.split(" ")[0]}! O seu núcleo vai conferir a sua ficha e, quando estiver tudo certo, você recebe a confirmação da
           inscrição pelo WhatsApp. Enquanto isso, dá para entrar de novo com o mesmo número e contra-senha para corrigir algo.
         </p>
-        {pix && <PagamentoPix pix={pix} valor={missao.valor} contato={missao.contato} />}
+        {pix && <PagamentoPix pix={pix} valor={missao.valor} contato={missao.contato} numero={acesso?.numero} missao={missao.nome} />}
       </div>
     );
   }
@@ -403,7 +403,7 @@ export default function FichaOnlineForm({ missao, pix }: { missao: Missao; pix: 
           )}
           . Em caso de desistência, a taxa de inscrição não será devolvida.
         </p>
-        {pix && <PagamentoPix pix={pix} valor={missao.valor} contato={missao.contato} />}
+        {pix && <PagamentoPix pix={pix} valor={missao.valor} contato={missao.contato} numero={acesso?.numero} missao={missao.nome} />}
         {aceite(
           "aceiteSaude",
           <p>
