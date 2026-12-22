@@ -58,6 +58,44 @@ export async function enviarFicha(fichaId: number): Promise<{ ok: true } | { ok:
   return { ok: false, erro: r.erro, definitiva };
 }
 
+// ---------- 1b. pagamento ----------
+// Comprovante (o mais recente) e "pagamento conferido" das fichas que já estão no Quadrante: vai quando muda. Lá o
+// comprovante entra na ficha (OneDrive) e o conferido do núcleo deixa a ficha "OK - PAGO".
+const assinaturaPagamento = (comprovanteId: number | undefined, conferido: boolean) => `${comprovanteId ?? 0}|${conferido ? 1 : 0}`;
+
+export async function enviarPagamentos(): Promise<void> {
+  const fichas = await db.ficha.findMany({
+    where: { status: "APROVADA", envio: "ENVIADA" },
+    select: {
+      id: true, missaoId: true, numero: true, nucleo: true, pagamentoEnviado: true, pagamentoErro: true, pagamentoConferidoEm: true, pagamentoConferidoPor: true,
+      comprovantes: { select: { id: true }, orderBy: { recebidoEm: "desc" }, take: 1 },
+    },
+  });
+  for (const f of fichas) {
+    const ultimo = f.comprovantes[0]?.id;
+    const assinatura = assinaturaPagamento(ultimo, Boolean(f.pagamentoConferidoEm));
+    if (assinatura === (f.pagamentoEnviado ?? "0|0")) {
+      // voltou ao que o Quadrante já tem (ex.: desfez o que não tinha chegado lá): a falha não vale mais
+      if (f.pagamentoErro) await db.ficha.update({ where: { id: f.id }, data: { pagamentoErro: null } });
+      continue;
+    }
+    const c = ultimo ? await db.comprovante.findUnique({ where: { id: ultimo }, select: { id: true, tipo: true, dados: true } }) : null;
+    const r = await q.enviarPagamento(f.missaoId, f.numero, {
+      comprovante: c ? { id: c.id, tipo: c.tipo, arquivo: Buffer.from(c.dados).toString("base64") } : null,
+      conferido: f.pagamentoConferidoEm ? { em: f.pagamentoConferidoEm.toISOString(), por: `${f.pagamentoConferidoPor ?? "Núcleo"} (${f.nucleo})` } : null,
+    });
+    if (r.ok) {
+      await db.ficha.update({ where: { id: f.id }, data: { pagamentoEnviado: assinatura, pagamentoErro: null, pagoNoQuadrante: r.dados.pago } });
+      continue;
+    }
+    // recusa dos dados (400): não insiste até mudar de novo. Rede, OneDrive desligado lá ou Quadrante ainda sem esta
+    // rota (404, antes de atualizar): tenta de novo na próxima rodada
+    const definitiva = r.status === 400;
+    await db.ficha.update({ where: { id: f.id }, data: { pagamentoErro: r.erro.slice(0, 300), ...(definitiva ? { pagamentoEnviado: assinatura } : {}) } });
+    if (!definitiva) break;
+  }
+}
+
 // ---------- 2. números ----------
 export async function sincronizarMissao(missaoId: number): Promise<{ ok: true; liberadas: number } | { ok: false; erro: string }> {
   const fichas = await db.ficha.findMany({ where: { missaoId }, select: { numero: true, nucleo: true, status: true, enviadaQuadranteEm: true } });
@@ -102,6 +140,13 @@ export async function sincronizarMissao(missaoId: number): Promise<{ ok: true; l
     db.ficha.updateMany({ where: { missaoId, usadaNoPapel: false, numero: { in: papel } }, data: { usadaNoPapel: true } }),
     db.missao.update({ where: { id: missaoId }, data: { sincronizadaEm: new Date(), sincronizacaoErro: null } }),
   ]);
+  // pagas no Quadrante (a secretaria conferiu): a ficha aparece como paga aqui também
+  if (Array.isArray(r.dados.pagas)) {
+    await db.$transaction([
+      db.ficha.updateMany({ where: { missaoId, pagoNoQuadrante: true, numero: { notIn: r.dados.pagas } }, data: { pagoNoQuadrante: false } }),
+      db.ficha.updateMany({ where: { missaoId, status: "APROVADA", pagoNoQuadrante: false, numero: { in: r.dados.pagas } }, data: { pagoNoQuadrante: true } }),
+    ]);
+  }
   // o que foi liberado aqui volta ao Quadrante já como livre
   if (liberadas) await sincronizarMissao(missaoId);
   return { ok: true, liberadas };
@@ -128,6 +173,7 @@ export async function rodarFila(): Promise<void> {
         // Quadrante fora do ar: não adianta insistir com as outras nesta rodada
         if (!r.ok && !r.definitiva) break;
       }
+      await enviarPagamentos();
       const missoes = await db.missao.findMany({ where: { fichas: { some: {} } }, select: { id: true } });
       for (const m of missoes) await sincronizarMissao(m.id);
     } while (fila.denovo);

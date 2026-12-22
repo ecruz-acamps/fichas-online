@@ -11,15 +11,15 @@ datasource db {
 }
 
 model Conta {
-  id            Int       @id @default(autoincrement())
-  nome          String
-  email         String    @unique // sempre em minúsculas
-  celular       String? // DDD + número, só dígitos: recebe pelo WhatsApp o aviso de ficha que foi para a secretaria
-  senha         String? // bcrypt; null = só entra com Microsoft
-  admin         Boolean   @default(false) // administrador do app: cria contas e escolhe os núcleos de cada uma
-  ativa         Boolean   @default(true)
-  sessaoVersao  Int       @default(0) // cada login (e sair, desativar, trocar senha) invalida as sessões anteriores
-  criadaEm      DateTime  @default(now())
+  id             Int       @id @default(autoincrement())
+  nome           String
+  email          String    @unique // sempre em minúsculas
+  celular        String? // DDD + número, só dígitos: recebe pelo WhatsApp o aviso de ficha que foi para a secretaria
+  senha          String? // bcrypt; null = só entra com Microsoft
+  admin          Boolean   @default(false) // administrador do app: cria contas e escolhe os núcleos de cada uma
+  ativa          Boolean   @default(true)
+  sessaoVersao   Int       @default(0) // cada login (e sair, desativar, trocar senha) invalida as sessões anteriores
+  criadaEm       DateTime  @default(now())
   ultimoAcessoEm DateTime?
 
   nucleos   ContaNucleo[]
@@ -57,17 +57,17 @@ model Registro {
 // missão do Quadrante liberada para a ficha online (o id é o mesmo de lá). Os dados vêm do Quadrante e são
 // atualizados em Missões; abrir e fechar a ficha online é daqui.
 model Missao {
-  id                Int      @id // id da missão no Quadrante
+  id                Int       @id // id da missão no Quadrante
   nome              String
   tipo              String
-  slug              String   @unique // endereço da ficha pública (/ficha/<slug>), o mesmo apelido do Quadrante
+  slug              String    @unique // endereço da ficha pública (/ficha/<slug>), o mesmo apelido do Quadrante
   dataInicio        String?
   dataFim           String?
   valor             Float?
   pixChave          String?
   contatoFinanceiro String?
-  fichaAberta       Boolean  @default(false)
-  atualizadaEm      DateTime @updatedAt
+  fichaAberta       Boolean   @default(false)
+  atualizadaEm      DateTime  @updatedAt
   // última sincronização dos números com o Quadrante (src/lib/envio.ts) e a falha, se houve
   sincronizadaEm    DateTime?
   sincronizacaoErro String?
@@ -100,11 +100,11 @@ model Ficha {
   aprovadaPor     String?
 
   // o Quadrante já tem uma ficha de papel com este nº: o cartão não abre a ficha (até o nº ficar livre lá)
-  usadaNoPapel Boolean @default(false)
+  usadaNoPapel Boolean   @default(false)
   // o núcleo entregou ficha de PAPEL com este nº (botão "Ficha de papel" na lista): o cartão não abre a ficha online.
   // Some sozinho se o Quadrante, depois de cadastrar a ficha de papel, liberar o nº (desistência ou ficha excluída lá).
-  papelEm  DateTime?
-  papelPor String?
+  papelEm      DateTime?
+  papelPor     String?
 
   // envio ao Quadrante depois de aprovada (src/lib/envio.ts): PENDENTE (na fila; falha de rede tenta de novo sozinha)
   // | ENVIADA | ERRO (o Quadrante recusou, ex.: nº de papel de outra pessoa; o administrador manda de novo)
@@ -113,8 +113,18 @@ model Ficha {
   envioTentativas    Int       @default(0)
   enviadaQuadranteEm DateTime?
 
-  missao Missao       @relation(fields: [missaoId], references: [id])
-  selfie FichaSelfie?
+  // pagamento: o comprovante chega pelo WhatsApp (src/lib/comprovantes.ts); o administrador confere no extrato
+  pagamentoConferidoEm  DateTime?
+  pagamentoConferidoPor String?
+  // pagamento no Quadrante (src/lib/envio.ts): o que já foi mandado ("<id do comprovante>|<conferido>"), a última falha,
+  // e se lá a ficha está "OK - PAGO" (a secretaria conferiu, ou o núcleo por aqui)
+  pagamentoEnviado String?
+  pagamentoErro    String?
+  pagoNoQuadrante  Boolean   @default(false)
+
+  missao       Missao        @relation(fields: [missaoId], references: [id])
+  selfie       FichaSelfie?
+  comprovantes Comprovante[]
 
   @@unique([missaoId, numero])
   @@index([missaoId, nucleo])
@@ -128,6 +138,34 @@ model FichaSelfie {
   atualizadaEm DateTime @updatedAt
 
   ficha Ficha @relation(fields: [fichaId], references: [id], onDelete: Cascade)
+}
+
+// comprovante de pagamento mandado pelo WhatsApp do acampamento (webhook da Orkesio). Ligado à ficha pelo celular de
+// quem mandou ou pelo nº da ficha que a pessoa escreveu; sem ficha (fichaId nulo), fica para o administrador ligar.
+model Comprovante {
+  id          Int      @id @default(autoincrement())
+  fichaId     Int?
+  celular     String // de quem mandou: 55 + DDD + número
+  nomeContato String? // nome do WhatsApp de quem mandou
+  mensagemId  String   @unique // id da mensagem no WhatsApp: a mesma entrega repetida não duplica
+  tipo        String // image/jpeg, application/pdf...
+  nomeArquivo String?
+  texto       String? // legenda que veio com o arquivo
+  dados       Bytes
+  ligadoPor   String? // como foi ligado à ficha: celular da ficha, nº informado ou a conta que ligou
+  recebidoEm  DateTime @default(now())
+
+  ficha Ficha? @relation(fields: [fichaId], references: [id], onDelete: SetNull)
+
+  @@index([fichaId])
+  @@index([celular, recebidoEm])
+}
+
+// "de qual ficha?": o nº que a pessoa escreveu no WhatsApp, para ligar o comprovante que vier depois do mesmo celular
+model ComprovanteContexto {
+  celular   String   @id
+  fichaId   Int
+  informado DateTime @default(now())
 }
 
 // desistência antes da aprovação (depois de aprovada, a desistência é no Quadrante). O nº volta livre.

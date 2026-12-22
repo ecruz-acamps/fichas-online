@@ -5,6 +5,8 @@ import { registrar } from "@/lib/registro";
 import { revalidatePath } from "next/cache";
 import { MENSAGENS, TIPOS_MENSAGEM, validarModelo, type TipoMensagem } from "@/lib/mensagens";
 import { salvarModelo } from "@/lib/mensagensConfig";
+import { salvarCodigoPix } from "@/lib/pagamento";
+import { chaveLegivel, favorecidoLegivel, lerPix } from "@/lib/pix";
 import { enviarTextoWhatsapp, lerConfigWhatsapp, resumoConfigWhatsapp, salvarConfigWhatsapp, statusWhatsapp } from "@/lib/whatsapp";
 import { lerEnderecoOrkesio, lerInboxId, numeroWhatsapp } from "@/lib/whatsappRegras";
 import {
@@ -95,4 +97,21 @@ export async function salvarMensagemAction(tipo: TipoMensagem, texto: string | n
   }
   revalidatePath("/", "layout");
   return { ok: texto === null ? "Voltou ao texto padrão." : "Texto salvo." };
+}
+
+// ---------- Sistema › Geral: Pix do pagamento ----------
+export async function salvarPixAction(bruto: string): Promise<{ ok?: string; erro?: string; codigo?: string }> {
+  const conta = await exigirAdmin();
+  if (!String(bruto ?? "").trim()) {
+    await salvarCodigoPix(null);
+    await registrar(conta, "pix_config", { detalhe: "tirou o Pix da ficha" });
+    revalidatePath("/", "layout");
+    return { ok: "Pix removido: a ficha não mostra mais o pagamento por Pix.", codigo: "" };
+  }
+  const r = lerPix(bruto);
+  if (!r.ok) return { erro: r.erro };
+  await salvarCodigoPix(r.pix.codigo);
+  await registrar(conta, "pix_config", { detalhe: `${favorecidoLegivel(r.pix.favorecido)} · chave ${chaveLegivel(r.pix.chave)}` });
+  revalidatePath("/", "layout");
+  return { ok: `Pix salvo: ${favorecidoLegivel(r.pix.favorecido)}, chave ${chaveLegivel(r.pix.chave)}.`, codigo: r.pix.codigo };
 }

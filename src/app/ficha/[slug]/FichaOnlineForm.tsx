@@ -1,5 +1,7 @@
 "use client";
 
+import PagamentoPix from "./PagamentoPix";
+import type { PixDaFicha } from "@/lib/pagamento";
 import { useRef, useState, useTransition } from "react";
 import { buscarCepFichaOnline, entrarFichaOnline, enviarFichaOnline, type AcessoFicha } from "@/lib/actionsFicha";
 import { formatarCep, situacaoCep } from "@/lib/cep";
@@ -63,7 +65,7 @@ function Secao({ titulo, children }: { titulo: string; children: React.ReactNode
   );
 }
 
-export default function FichaOnlineForm({ missao }: { missao: Missao }) {
+export default function FichaOnlineForm({ missao, pix }: { missao: Missao; pix: PixDaFicha | null }) {
   const [acesso, setAcesso] = useState<Acesso | null>(null);
   const [erroAcesso, setErroAcesso] = useState("");
   const [erro, setErro] = useState("");
@@ -89,6 +91,7 @@ export default function FichaOnlineForm({ missao }: { missao: Missao }) {
           Obrigado, {enviada.split(" ")[0]}! O seu núcleo vai conferir a sua ficha e, quando estiver tudo certo, você recebe a confirmação da
           inscrição pelo WhatsApp. Enquanto isso, dá para entrar de novo com o mesmo número e contra-senha para corrigir algo.
         </p>
+        {pix && <PagamentoPix pix={pix} valor={missao.valor} contato={missao.contato} numero={acesso?.numero} missao={missao.nome} />}
       </div>
     );
   }
@@ -390,10 +393,17 @@ export default function FichaOnlineForm({ missao }: { missao: Missao }) {
       <Secao titulo="Termos">
         <p className="text-xs leading-relaxed text-[var(--ink-soft)]">
           {missao.valor !== null && <>O valor da inscrição é de <strong>R$ {missao.valor.toFixed(2).replace(".", ",")}</strong>.</>}
-          {missao.pixChave && <> O pagamento pode ser feito por PIX <strong>{missao.pixChave}</strong> (Associação dos Campistas São Padre Pio)</>}
-          {missao.contato && <> ou em dinheiro com o Setor Financeiro ({missao.contato}). No caso de PIX, envie o comprovante identificado para {missao.contato}</>}
+          {pix ? (
+            <> O pagamento pode ser feito pelo Pix abaixo (Associação dos Campistas São Padre Pio){missao.contato && <> ou em dinheiro com o Setor Financeiro ({missao.contato})</>}</>
+          ) : (
+            <>
+              {missao.pixChave && <> O pagamento pode ser feito por PIX <strong>{missao.pixChave}</strong> (Associação dos Campistas São Padre Pio)</>}
+              {missao.contato && <> ou em dinheiro com o Setor Financeiro ({missao.contato}). No caso de PIX, envie o comprovante identificado para {missao.contato}</>}
+            </>
+          )}
           . Em caso de desistência, a taxa de inscrição não será devolvida.
         </p>
+        {pix && <PagamentoPix pix={pix} valor={missao.valor} contato={missao.contato} numero={acesso?.numero} missao={missao.nome} />}
         {aceite(
           "aceiteSaude",
           <p>

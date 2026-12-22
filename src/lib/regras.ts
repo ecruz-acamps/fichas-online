@@ -151,6 +151,7 @@ export type FichaLista = {
   envio: string | null;
   contraSenha: string | null; // formatada (ABCD-EF23); só enquanto a ficha não foi aprovada nem virou papel
   papelNoQuadrante: boolean; // a ficha de papel deste nº já foi cadastrada no Quadrante
+  pagamento?: "CONFERIDO" | "COMPROVANTE" | null; // pagamento conferido pelo administrador, ou só o comprovante recebido
 };
 
 export type ResumoNucleo = {
@@ -262,6 +263,15 @@ export const ACOES = {
   whatsapp_falhou: "Aviso pelo WhatsApp falhou",
   whatsapp_config: "Configurou o WhatsApp",
   mensagem_alterada: "Mudou o texto de uma mensagem",
+  pix_config: "Mudou o Pix do pagamento",
+  comprovantes_config: "Ligou ou desligou os comprovantes pelo WhatsApp",
+  comprovante: "Comprovante recebido pelo WhatsApp",
+  comprovante_ligado: "Colocou um comprovante na ficha",
+  comprovante_tirado: "Tirou um comprovante da ficha",
+  comprovante_apagado: "Apagou um comprovante",
+  viu_comprovante: "Viu um comprovante",
+  pagamento_conferido: "Marcou o pagamento como conferido",
+  pagamento_desfeito: "Desfez o pagamento conferido",
   conta_criada: "Criou conta",
   conta_alterada: "Alterou conta",
   senha_redefinida: "Redefiniu a senha de uma conta",

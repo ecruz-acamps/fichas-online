@@ -24,7 +24,7 @@ export async function lerConfigWhatsapp(): Promise<ConfigWhatsapp> {
   return { url: valor(CHAVES.url), token: valor(CHAVES.token), inbox: valor(CHAVES.inbox), ativo: valor(CHAVES.ativo) === "1" };
 }
 
-const pronta = (c: ConfigWhatsapp) => Boolean(c.url && c.token && c.inbox);
+export const pronta = (c: ConfigWhatsapp) => Boolean(c.url && c.token && c.inbox);
 
 // o que a tela mostra (nunca o token inteiro)
 export async function resumoConfigWhatsapp() {
@@ -44,7 +44,7 @@ type Resposta = { ok: true; corpo: unknown } | { ok: false; erro: string };
 
 const TENTATIVAS = 3;
 
-async function chamar(c: ConfigWhatsapp, metodo: "GET" | "POST", rota: string, corpo?: unknown): Promise<Resposta> {
+export async function chamar(c: ConfigWhatsapp, metodo: "GET" | "POST" | "PATCH" | "DELETE", rota: string, corpo?: unknown): Promise<Resposta> {
   if (!c.url || !c.token || !c.inbox) return { ok: false, erro: "WhatsApp não configurado (Sistema › WhatsApp)." };
   for (let tentativa = 1; ; tentativa++) {
     try {

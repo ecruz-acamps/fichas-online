@@ -172,6 +172,27 @@ desconectada, token errado, celular sem WhatsApp, limite do WhatsApp), a aprova�
 vê o motivo e o botão de mandar pelo WhatsApp dele. O **Registro** mostra cada aviso enviado, cada falha e quem mudou a
 configuração.
 
+## Pagamento (Pix)
+
+A ficha online mostra o Pix do pagamento da inscrição: QR Code, botão **Copiar código Pix**, favorecido, chave e o
+valor da missão (vindo do Quadrante). Aparece nos termos e na tela de ficha enviada. O código copia e cola fica na
+tabela `Configuracao` (`pix_codigo`): a migração `20261222120000_pix_da_inscricao` põe o da Associação dos
+Campistas (Cresol), e o administrador troca ou tira em **Sistema › Geral › Pagamento (Pix)**. O app confere o código
+(CRC do Banco Central) e remonta o código colado com quebras de linha (copiado de PDF).
+
+## Comprovante de pagamento pelo WhatsApp
+
+Ligado em **Sistema › Geral › Comprovantes pelo WhatsApp** (cria um webhook na Orkesio, `message.received`, com o
+segredo das assinaturas guardado em `Configuracao`). A ficha ganha o botão **Enviar comprovante pelo WhatsApp**, que
+abre a conversa com o número do acampamento já escrevendo o nº da ficha. O webhook (`/api/whatsapp/webhook`, assinatura
+HMAC conferida) recebe a foto ou o PDF; o app baixa o arquivo e coloca na ficha pelo nº escrito (legenda ou conversa
+das últimas 48 h) ou pelo celular da ficha. Sem ficha certa, pergunta o nº e guarda em **Comprovantes** para o
+administrador colocar. O núcleo e o administrador veem o comprovante e marcam **Pagamento conferido**.
+
+Na fila do Quadrante (`src/lib/envio.ts`), a ficha que já está lá recebe o comprovante mais recente e o conferido
+(`POST .../fichas/<nº>/pagamento`): o comprovante vai para o OneDrive e o conferido deixa a ficha OK - PAGO. A
+sincronização dos números traz as fichas que a secretaria conferiu no Quadrante (aparecem como pagas aqui).
+
 ## Backup
 
 O backup diário do Quadrante (03:00, `scripts/backup-to-drive.ts` dele) também copia este app, quando ele está em

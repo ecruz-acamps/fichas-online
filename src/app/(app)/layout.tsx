@@ -3,11 +3,14 @@ import FaixaTribos from "../FaixaTribos";
 import { exigirConta } from "@/lib/auth";
 import { sairAction } from "@/lib/actions";
 import { quantidadeDisponivel } from "@/lib/atualizacaoSistema";
+import { db } from "@/lib/db";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const conta = await exigirConta();
   // versão nova no GitHub (consulta em segundo plano a cada 30 min): selo em Sistema
   const novas = conta.admin ? quantidadeDisponivel() : 0;
+  // comprovantes de pagamento que chegaram pelo WhatsApp sem saber de qual ficha: selo em Comprovantes
+  const semFicha = conta.admin ? await db.comprovante.count({ where: { fichaId: null } }) : 0;
   return (
     <div className="min-h-screen">
       <header className="bg-[var(--ink)] text-white print:hidden">
@@ -20,6 +23,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Link href="/" className="hover:text-white">Início</Link>
             {conta.admin && <Link href="/missoes" className="hover:text-white">Missões</Link>}
             {conta.admin && <Link href="/contas" className="hover:text-white">Contas</Link>}
+            {conta.admin && (
+              <Link href="/comprovantes" className="hover:text-white" title={semFicha ? "Comprovantes sem ficha" : undefined}>
+                Comprovantes
+                {semFicha > 0 && <span className="ml-1 rounded-full bg-[var(--amber)] px-1.5 text-xs font-semibold text-white">{semFicha}</span>}
+              </Link>
+            )}
             {conta.admin && <Link href="/registro" className="hover:text-white">Registro</Link>}
             {conta.admin && (
               <Link href="/sistema" className="hover:text-white" title={novas ? "Há versão nova do app" : undefined}>

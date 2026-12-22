@@ -68,6 +68,7 @@ export type RespostaNumeros = {
   ok: true;
   liberadas: { numero: number; desistencia: { motivo: string; desistiuEm: string; desistiuPor: string } | null }[];
   usadasNoPapel: number[];
+  pagas?: number[]; // fichas daqui que estão "OK - PAGO" no Quadrante (Quadrante antigo não manda)
 };
 // migrada: as fichas online criadas no Quadrante já foram trazidas para cá; lá as contra-senhas e os dados são apagados
 export const enviarNumeros = (missaoId: number, numeros: NumeroParaQuadrante[], migrada = false) =>
@@ -79,6 +80,14 @@ export type FichaParaQuadrante = {
 };
 export const enviarFicha = (missaoId: number, numero: number, ficha: FichaParaQuadrante, quem: Quem) =>
   chamar<{ ok: true; numero: number; neocampistaId: number; jaRecebida: boolean }>("POST", `/missoes/${missaoId}/fichas/${numero}`, quem, ficha);
+
+// pagamento da ficha já recebida: o comprovante mais recente (ou nenhum) e o "pagamento conferido" do núcleo
+export type PagamentoParaQuadrante = {
+  comprovante: { id: number; tipo: string; arquivo: string } | null;
+  conferido: { em: string; por: string } | null;
+};
+export const enviarPagamento = (missaoId: number, numero: number, p: PagamentoParaQuadrante) =>
+  chamar<{ ok: true; pago: boolean }>("POST", `/missoes/${missaoId}/fichas/${numero}/pagamento`, null, p);
 
 // ---------- migração das fichas online criadas no Quadrante ----------
 export type FichaDoQuadrante = {

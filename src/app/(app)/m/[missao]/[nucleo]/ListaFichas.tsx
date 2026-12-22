@@ -115,7 +115,17 @@ export default function ListaFichas({ fichas, base, missaoId, nucleo, missaoNome
                       </Link>
                     </td>
                     <td className="py-2 pr-3 whitespace-nowrap font-mono tracking-wider">{f.contraSenha ?? <span className="text-[var(--ink-soft)]/50">—</span>}</td>
-                    <td className="py-2 pr-3">{f.nome ?? <span className="text-[var(--ink-soft)]/50">—</span>}</td>
+                    <td className="py-2 pr-3">
+                      {f.nome ?? <span className="text-[var(--ink-soft)]/50">—</span>}
+                      {f.pagamento && (
+                        <span
+                          className={`ml-2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[0.65rem] ${f.pagamento === "CONFERIDO" ? "bg-[var(--success-soft)] text-[var(--success)]" : "bg-[var(--amber-soft)] text-[var(--amber)]"}`}
+                          title={f.pagamento === "CONFERIDO" ? "Pagamento conferido" : "Comprovante recebido pelo WhatsApp; pagamento ainda não conferido"}
+                        >
+                          {f.pagamento === "CONFERIDO" ? "Pago" : "Comprovante"}
+                        </span>
+                      )}
+                    </td>
                     <td className="hidden py-2 pr-3 whitespace-nowrap sm:table-cell">{telefone(f.celular) || "—"}</td>
                     <td className="py-2 pr-3">
                       <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs ${COR_SITUACAO[f.situacao]}`}>{ROTULO_SITUACAO[f.situacao]}</span>
