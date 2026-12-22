@@ -262,6 +262,7 @@ export const ACOES = {
   whatsapp_falhou: "Aviso pelo WhatsApp falhou",
   whatsapp_config: "Configurou o WhatsApp",
   mensagem_alterada: "Mudou o texto de uma mensagem",
+  pix_config: "Mudou o Pix do pagamento",
   conta_criada: "Criou conta",
   conta_alterada: "Alterou conta",
   senha_redefinida: "Redefiniu a senha de uma conta",

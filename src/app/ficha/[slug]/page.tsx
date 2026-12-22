@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import FichaOnlineForm from "./FichaOnlineForm";
+import { pixDaFicha } from "@/lib/pagamento";
 
 export const metadata = { title: "Ficha de inscrição", robots: { index: false, follow: false } };
 
@@ -9,6 +10,7 @@ export default async function FichaOnlinePage({ params }: { params: Promise<{ sl
   const { slug } = await params;
   const missao = await db.missao.findUnique({ where: { slug } });
   if (!missao) notFound();
+  const pix = missao.fichaAberta ? await pixDaFicha() : null;
 
   return (
     <main className="min-h-screen bg-[var(--ink)] p-4 md:p-10">
@@ -21,6 +23,7 @@ export default async function FichaOnlinePage({ params }: { params: Promise<{ sl
         {missao.fichaAberta ? (
           <FichaOnlineForm
             missao={{ id: missao.id, nome: missao.nome, tipo: missao.tipo, valor: missao.valor, pixChave: missao.pixChave, contato: missao.contatoFinanceiro }}
+            pix={pix}
           />
         ) : (
           <p className="text-center text-sm text-[var(--paper)]/70">A ficha online está fechada no momento. Fale com o seu núcleo.</p>
