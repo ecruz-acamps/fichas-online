@@ -14,7 +14,7 @@ export const CAMPOS: Record<string, string> = {
   contra_senha: "contra-senha do cartão",
   nucleo: "núcleo da ficha",
   motivo: "o que corrigir (escrito na devolução)",
-  link: "endereço (da ficha online, ou da conferência nas mensagens aos coordenadores)",
+  link: "endereço (no cartão e na devolução, o link que já abre a ficha da pessoa; nas mensagens aos coordenadores, a conferência)",
   orientacoes: "endereço das orientações: o que levar, a saída e o encerramento",
 };
 
@@ -32,9 +32,9 @@ export const MENSAGENS: Record<TipoMensagem, { titulo: string; quando: string; p
       "Nº da ficha: *{numero}*",
       "Contra-senha: *{contra_senha}*",
       "",
-      "Preencha em: {link}",
+      "Toque no link para abrir a sua ficha: {link}",
       "",
-      "Entre com o número e a contra-senha. Tenha à mão o seu CPF e o telefone de um responsável; a ficha também pede uma selfie.",
+      "Se pedir, digite o número e a contra-senha acima. Tenha à mão o seu CPF e o telefone de um responsável; a ficha também pede uma selfie.",
     ].join("\n"),
   },
   confirmacao: {
@@ -69,7 +69,7 @@ export const MENSAGENS: Record<TipoMensagem, { titulo: string; quando: string; p
       "",
       "{motivo}",
       "",
-      "Por favor, entre de novo em {link} com o número da ficha e a contra-senha, corrija e envie. Obrigado!",
+      "Por favor, toque no link para abrir a sua ficha, corrija e envie: {link} (se pedir, use o número e a contra-senha do cartão). Obrigado!",
     ].join("\n"),
   },
   preenchida: {
@@ -155,7 +155,7 @@ export const EXEMPLO: Record<string, string> = {
   contra_senha: "ABCD-1234",
   nucleo: "PONTE",
   motivo: "Falta o telefone de um responsável.",
-  link: "https://nucleos.movimentocampista.com.br/ficha/sen-25",
+  link: "https://nucleos.movimentocampista.com.br/ficha/sen-25#012-ABCD1234",
   orientacoes: "https://nucleos.movimentocampista.com.br/ficha/sen-25/orientacoes",
 };
 

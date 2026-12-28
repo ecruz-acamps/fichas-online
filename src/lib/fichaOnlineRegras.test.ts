@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   formatarContraSenha, gerarContraSenha, idadeEm, intervaloValido, mensagemCartao, mensagemConfirmacao,
-  normalizarContraSenha, validarFichaOnline, FICHA_ONLINE_LIBERADA,
+  normalizarContraSenha, validarFichaOnline, FICHA_ONLINE_LIBERADA, linkPessoal, lerLinkPessoal,
 } from "./fichaOnlineRegras";
 
 const HOJE = new Date(Date.UTC(2026, 11, 11));
@@ -71,7 +71,8 @@ test("mensagem de confirmação se identifica e usa o primeiro nome", () => {
   const m = mensagemConfirmacao("Maria da Silva", "25º Acampamento Sênior");
   assert.match(m, /^Paz e bem, Maria!/);
   assert.match(m, /Acampamento São Padre Pio/);
-  assert.match(m, /confirmamos a sua inscrição no \*25º Acampamento Sênior\*/);  const comLink = mensagemConfirmacao("Maria da Silva", "25º Sênior", undefined, "https://x/ficha/sen-25/orientacoes");
+  assert.match(m, /confirmamos a sua inscrição no \*25º Acampamento Sênior\*/);
+  const comLink = mensagemConfirmacao("Maria da Silva", "25º Sênior", undefined, "https://x/ficha/sen-25/orientacoes");
   assert.match(comLink, /O que levar, a saída e o encerramento estão aqui: https:\/\/x\/ficha\/sen-25\/orientacoes/);
 });
 
@@ -96,5 +97,13 @@ test("mensagem do cartão para o WhatsApp tem nº, contra-senha e endereço", ()
   assert.match(m, /\*25º Acampamento Sênior\*/);
   assert.match(m, /Nº da ficha: \*007\*/);
   assert.match(m, /Contra-senha: \*ABCD-EF23\*/);
-  assert.match(m, /Preencha em: https:\/\/nucleos\.exemplo\.org\/ficha\/sen-25/);
+  assert.match(m, /Toque no link para abrir a sua ficha: https:\/\/nucleos\.exemplo\.org\/ficha\/sen-25/);
+});
+
+test("link pessoal: nº e contra-senha depois do #, e lido de volta", () => {
+  const l = linkPessoal("https://x/ficha/sen-25", 7, "abcd-ef23");
+  assert.equal(l, "https://x/ficha/sen-25#007-ABCDEF23");
+  assert.deepEqual(lerLinkPessoal(new URL(l).hash), { numero: 7, contraSenha: "ABCDEF23" });
+  assert.deepEqual(lerLinkPessoal("#12-abcd-ef23"), { numero: 12, contraSenha: "ABCDEF23" });
+  for (const ruim of ["", "#", "#007", "#007-ABC", "#0-ABCDEF23", "#x-ABCDEF23", "#%E0%A4%A", "#007-ABCDEF234"]) assert.equal(lerLinkPessoal(ruim), null, ruim);
 });

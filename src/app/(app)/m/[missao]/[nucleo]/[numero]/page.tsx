@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { lerDados } from "@/lib/fichas";
 import { registrar } from "@/lib/registro";
 import { caminhoNucleo, COR_SITUACAO, dataHora, lerParametros, numeroFicha, ROTULO_ENVIO, ROTULO_SITUACAO, situacaoDaFicha, telefone } from "@/lib/regras";
-import { formatarContraSenha, mensagemConfirmacao } from "@/lib/fichaOnlineRegras";
+import { formatarContraSenha, linkPessoal, mensagemConfirmacao } from "@/lib/fichaOnlineRegras";
 import { linkFicha } from "@/lib/link";
 import { lerModelos } from "@/lib/mensagensConfig";
 import AcoesFicha from "./AcoesFicha";
@@ -104,7 +104,7 @@ export default async function FichaCompleta({ params }: Props) {
         nome={d?.nome ?? null}
         admin={conta.admin}
         whatsappAprovada={d ? whatsapp(mensagemConfirmacao(d.nome, f.missao.nome, modelos.confirmacao, `${link}/orientacoes`)) : null}
-        textoDevolucao={d ? { nome: d.nome, missao: f.missao.nome, link, modelo: modelos.devolucao } : null}
+        textoDevolucao={d ? { nome: d.nome, missao: f.missao.nome, link: linkPessoal(link, f.numero, f.contraSenha), modelo: modelos.devolucao } : null}
         celular={f.celular}
         envio={f.envio}
       />

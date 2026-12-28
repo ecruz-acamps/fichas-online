@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { fichaDePapelAction } from "@/lib/actions";
-import { mensagemCartao } from "@/lib/fichaOnlineRegras";
+import { linkPessoal, mensagemCartao } from "@/lib/fichaOnlineRegras";
 import { COR_SITUACAO, estaNaSecretaria, filtrarFichas, numeroFicha, ROTULO_ENVIO, ROTULO_SITUACAO, SITUACOES, telefone, type FichaLista } from "@/lib/regras";
 import CopiarCartao from "./CopiarCartao";
 
@@ -93,7 +93,7 @@ export default function ListaFichas({ fichas, base, missaoId, nucleo, missaoNome
                     )}
                     {/* quem espera a conferência já preencheu: aqui o botão é o Conferir (a contra-senha segue na coluna) */}
                     {f.contraSenha && f.situacao !== "AGUARDANDO" && (
-                      <CopiarCartao compacto texto={mensagemCartao(missaoNome, numeroFicha(f.numero), f.contraSenha, link, modeloCartao)} />
+                      <CopiarCartao compacto texto={mensagemCartao(missaoNome, numeroFicha(f.numero), f.contraSenha, linkPessoal(link, f.numero, f.contraSenha), modeloCartao)} />
                     )}
                     {livre && (
                       <button type="button" disabled={pendente} onClick={() => papel(f.numero, true)} className="btn-link whitespace-nowrap text-xs">
