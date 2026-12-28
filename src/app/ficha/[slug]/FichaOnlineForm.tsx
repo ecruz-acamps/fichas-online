@@ -3,12 +3,12 @@
 import PagamentoPix from "./PagamentoPix";
 import Orientacoes, { type DadosOrientacoes } from "./Orientacoes";
 import type { PixDaFicha } from "@/lib/pagamento";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { buscarCepFichaOnline, entrarFichaOnline, enviarFichaOnline, type AcessoFicha } from "@/lib/actionsFicha";
 import { formatarCep, situacaoCep } from "@/lib/cep";
 import { CAMISETAS } from "@/lib/regras";
 import CampoSelfie from "./CampoSelfie";
-import { MAX_RESPONSAVEIS, numeroFicha, type DadosFichaOnline } from "@/lib/fichaOnlineRegras";
+import { MAX_RESPONSAVEIS, lerLinkPessoal, numeroFicha, type DadosFichaOnline } from "@/lib/fichaOnlineRegras";
 
 type Missao = { id: number; nome: string; tipo: string; valor: number | null; pixChave: string | null; contato: string | null };
 type Acesso = Extract<AcessoFicha, { ok: true }>;
@@ -89,6 +89,39 @@ export default function FichaOnlineForm({
   const [selfie, setSelfie] = useState<Blob | null>(null);
   const [cepMsg, setCepMsg] = useState<string | null>(null);
   const cepPedido = useRef(0);
+  // nº já preenchido quando o link pessoal não abriu a ficha (contra-senha trocada, link cortado)
+  const [numeroDoLink, setNumeroDoLink] = useState("");
+
+  // doLink: o nº do link pessoal, para deixar preenchido se não abrir
+  function abrir(fd: FormData, doLink?: string) {
+    start(async () => {
+      setErroAcesso("");
+      const r = await entrarFichaOnline(null, fd);
+      if ("ok" in r && r.ok) {
+        setAcesso(r);
+        const d = r.dados;
+        setRemedio(d ? (d.tomaRemedio ? "Sim" : "Não") : "");
+        setAlergia(d ? (d.alergiaMedicacao ? "Sim" : "Não") : "");
+        setRede(d ? (d.redeSocial ? "Sim" : "Não") : "");
+      } else {
+        const erro = "error" in r ? r.error : "Não foi possível abrir a ficha.";
+        if (doLink) setNumeroDoLink(doLink);
+        setErroAcesso(doLink ? "Este link não abriu a ficha (a contra-senha pode ter sido trocada). Digite a contra-senha do cartão ou peça uma nova ao seu núcleo." : erro);
+      }
+    });
+  }
+
+  // link pessoal (…/ficha/sen-25#012-ABCD2345, mandado pelo núcleo no WhatsApp): abre a ficha sem digitar nada
+  useEffect(() => {
+    const l = lerLinkPessoal(window.location.hash);
+    if (!l) return;
+    const fd = new FormData();
+    fd.set("missaoId", String(missao.id));
+    fd.set("numero", String(l.numero));
+    fd.set("contraSenha", l.contraSenha);
+    abrir(fd, numeroFicha(l.numero));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir a página
+  }, []);
   const pessoa = missao.tipo === "SENIOR" ? "Seniorista" : "Campista";
 
   if (enviada) {
@@ -119,18 +152,7 @@ export default function FichaOnlineForm({
         className="card mx-auto max-w-md space-y-4 p-6"
         onSubmit={(e) => {
           e.preventDefault();
-          const fd = new FormData(e.currentTarget);
-          setErroAcesso("");
-          start(async () => {
-            const r = await entrarFichaOnline(null, fd);
-            if ("ok" in r && r.ok) {
-              setAcesso(r);
-              const d = r.dados;
-              setRemedio(d ? (d.tomaRemedio ? "Sim" : "Não") : "");
-              setAlergia(d ? (d.alergiaMedicacao ? "Sim" : "Não") : "");
-              setRede(d ? (d.redeSocial ? "Sim" : "Não") : "");
-            } else setErroAcesso("error" in r ? r.error : "Não foi possível abrir a ficha.");
-          });
+          abrir(new FormData(e.currentTarget));
         }}
       >
         <input type="hidden" name="missaoId" value={missao.id} />
@@ -138,7 +160,16 @@ export default function FichaOnlineForm({
           Digite o <strong>número da ficha</strong> e a <strong>contra-senha</strong> que você recebeu do seu núcleo.
         </p>
         <Campo rotulo="Nº da ficha">
-          <input name="numero" inputMode="numeric" required autoComplete="off" className="input mt-1" placeholder="Ex.: 012" />
+          <input
+            key={numeroDoLink}
+            name="numero"
+            defaultValue={numeroDoLink}
+            inputMode="numeric"
+            required
+            autoComplete="off"
+            className="input mt-1"
+            placeholder="Ex.: 012"
+          />
         </Campo>
         <Campo rotulo="Contra-senha">
           <input name="contraSenha" required autoComplete="off" autoCapitalize="characters" className="input mt-1 uppercase tracking-widest" placeholder="Ex.: ABCD-2345" />
@@ -149,7 +180,7 @@ export default function FichaOnlineForm({
           </p>
         )}
         <button disabled={pending} className="btn-primary w-full py-2">
-          {pending ? "Abrindo…" : "Abrir minha ficha"}
+          {pending ? "Abrindo a sua ficha…" : "Abrir minha ficha"}
         </button>
       </form>
     );

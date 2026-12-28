@@ -10,7 +10,7 @@ import { linkFicha } from "./link";
 import { lerDados } from "./fichas";
 import { lerModelos } from "./mensagensConfig";
 import type { Modelos } from "./mensagens";
-import { numeroFicha, mensagemConfirmacao, mensagemDevolucao } from "./fichaOnlineRegras";
+import { numeroFicha, mensagemConfirmacao, mensagemDevolucao, linkPessoal } from "./fichaOnlineRegras";
 import { erroDaOrkesio, erroDeRedeOrkesio, falhouAntesDeEnviar, mascararToken, mensagemFichaNaSecretaria, mensagemFichaPreenchida, numeroWhatsapp } from "./whatsappRegras";
 
 const CHAVES = { url: "whatsapp_url", token: "whatsapp_token", inbox: "whatsapp_inbox", ativo: "whatsapp_ativo" } as const;
@@ -134,7 +134,7 @@ export async function avisarFichaPorWhatsapp(
     const texto =
       tipo === "aprovada"
         ? mensagemConfirmacao(d.nome, f.missao.nome, modelos.confirmacao, `${await linkFicha(f.missao.slug)}/orientacoes`)
-        : mensagemDevolucao(d.nome, f.missao.nome, f.motivoDevolucao ?? "", await linkFicha(f.missao.slug), modelos.devolucao);
+        : mensagemDevolucao(d.nome, f.missao.nome, f.motivoDevolucao ?? "", linkPessoal(await linkFicha(f.missao.slug), f.numero, f.contraSenha), modelos.devolucao);
     const r = await enviarTextoWhatsapp(numero, texto, config);
     if (r.ok) {
       await registrar(conta, "whatsapp", { ...onde, detalhe: `ficha ${tipo} · nº ${numeroFicha(f.numero)} · ${f.nome ?? ""}` });

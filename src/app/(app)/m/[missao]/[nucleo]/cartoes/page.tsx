@@ -4,7 +4,7 @@ import { exigirNucleo } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { linkFicha } from "@/lib/link";
 import { lerModelos } from "@/lib/mensagensConfig";
-import { formatarContraSenha, mensagemCartao } from "@/lib/fichaOnlineRegras";
+import { formatarContraSenha, linkPessoal, mensagemCartao } from "@/lib/fichaOnlineRegras";
 import { registrar } from "@/lib/registro";
 import { caminhoNucleo, lerParametros, numeroFicha } from "@/lib/regras";
 import BotaoImprimir from "./BotaoImprimir";
@@ -69,7 +69,7 @@ export default async function Cartoes({ params, searchParams }: Props) {
               Preencha em: <strong>{link}</strong>
             </p>
             <p className="mt-1 text-[0.65rem] text-slate-500">Núcleo: {p.nucleo}</p>
-            <CopiarCartao texto={mensagemCartao(missao.nome, numeroFicha(c.numero), c.contraSenha, link, modelos.cartao)} />
+            <CopiarCartao texto={mensagemCartao(missao.nome, numeroFicha(c.numero), c.contraSenha, linkPessoal(link, c.numero, c.contraSenha), modelos.cartao)} />
           </div>
         ))}
       </div>

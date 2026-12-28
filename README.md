@@ -50,8 +50,11 @@ criadas lá, o Quadrante recusa até elas serem migradas para o app.
 1. **Administrador › Missões**: libera a missão (nome, datas, valor e PIX vêm do Quadrante), cria as **faixas** de cada
    núcleo (ex.: ANGELINA 1 a 40) e **abre** a ficha online. Cada nº ganha uma contra-senha. Um nº que já é de outro
    núcleo não é tomado; um nº ainda não preenchido pode ser excluído.
-2. **Núcleo › Imprimir cartões**: nº, contra-senha e endereço da ficha, para recortar e entregar.
-3. **Neocampista**: abre o endereço, digita nº e contra-senha, preenche, tira a selfie e assina. Pode voltar e
+2. **Núcleo › Imprimir cartões**: nº, contra-senha e endereço da ficha, para recortar e entregar. Ou os botões
+   **Copiar** e **WhatsApp**: a mensagem leva o **link pessoal** (`/ficha/<missão>#<nº>-<contra-senha>`), que já abre a
+   ficha da pessoa sem digitar nada. O código vai depois do `#`, que o navegador não manda ao servidor; trocar a
+   contra-senha invalida o link, como o cartão.
+3. **Neocampista**: abre o link (ou o endereço, digitando nº e contra-senha), preenche, tira a selfie e assina. Pode voltar e
    corrigir enquanto o núcleo não aprovou. O CPF não pode repetir na mesma missão.
 4. **Núcleo › Ficha**: confere a ficha completa, a selfie e o PDF, e **aprova** ou **devolve** com o motivo (a pessoa
    vê o motivo ao entrar de novo; há link para avisar pelo WhatsApp). Antes da aprovação, o núcleo também troca a

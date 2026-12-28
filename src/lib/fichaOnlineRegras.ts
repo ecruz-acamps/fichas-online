@@ -32,6 +32,25 @@ export function gerarContraSenha(aleatorio: (n: number) => number): string {
 export const normalizarContraSenha = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
 export const formatarContraSenha = (v: string) => `${v.slice(0, 4)}-${v.slice(4)}`;
 
+// Link que já abre a ficha da pessoa (mandado pelo WhatsApp no lugar de digitar): o nº e a contra-senha vão depois do
+// "#", parte do endereço que o navegador não manda ao servidor (nem aparece em registros ou na prévia do WhatsApp).
+// Vale o mesmo que o cartão: trocar a contra-senha invalida o link.
+export const linkPessoal = (linkDaFicha: string, numero: number, contraSenha: string) =>
+  `${linkDaFicha}#${numeroFicha(numero)}-${normalizarContraSenha(contraSenha)}`;
+
+export function lerLinkPessoal(hash: string): { numero: number; contraSenha: string } | null {
+  let texto = hash.replace(/^#/, "");
+  try {
+    texto = decodeURIComponent(texto);
+  } catch {
+    return null;
+  }
+  const m = texto.trim().match(/^(\d{1,5})-([A-Za-z0-9-]{4,20})$/);
+  if (!m || Number(m[1]) < 1) return null;
+  const contraSenha = normalizarContraSenha(m[2]);
+  return contraSenha.length === TAMANHO_CONTRA_SENHA ? { numero: Number(m[1]), contraSenha } : null;
+}
+
 // ---------- números de ficha ----------
 export const MAX_FICHAS_POR_VEZ = 300;
 export function intervaloValido(de: number, ate: number): string | null {
