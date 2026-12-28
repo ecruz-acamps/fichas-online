@@ -1,5 +1,7 @@
 // PDF da ficha online preenchida (A4, com a selfie): vai para o OneDrive como a ficha preenchida das fichas de papel
 // ("NNN - Nome.pdf" na pasta da missão › Fichas, com cópia na pasta da tribo) e pode ser baixado na conferência.
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { PDFDocument, PageSizes, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { idadeEm, numeroFicha, type DadosFichaOnline } from "./fichaOnlineRegras";
 import { telefone } from "./regras";
@@ -88,6 +90,13 @@ export function quebrarLinhas(texto: string, largura: number, medir: (s: string)
   return linhas;
 }
 
+// logos do cabeçalho (public/): a do acampamento e a da Arquidiocese de Florianópolis. Sem o arquivo, sai sem ela.
+export const LOGOS_PDF = ["logo.png", "arquidiocese.png"];
+async function lerLogos(): Promise<Uint8Array[]> {
+  const lidas = await Promise.all(LOGOS_PDF.map((n) => readFile(path.join(process.cwd(), "public", n)).catch(() => null)));
+  return lidas.flatMap((b) => (b ? [new Uint8Array(b)] : []));
+}
+
 const [LARGURA, ALTURA] = PageSizes.A4;
 const MARGEM = 42;
 const COR_TEXTO = rgb(0.12, 0.16, 0.24);
@@ -114,21 +123,38 @@ export async function gerarPdfFichaOnline(f: FichaOnlinePdf): Promise<Uint8Array
   const escrever = (texto: string, x: number, tamanho: number, font: PDFFont = fonte, cor = COR_TEXTO) =>
     pagina.drawText(textoPdf(texto), { x, y, size: tamanho, font, color: cor });
 
-  // cabeçalho
+  // cabeçalho: as logos à esquerda, o texto ao lado, a selfie à direita
   const d = f.dados;
   const larguraSelfie = 96;
-  escrever("Acampamento São Padre Pio", MARGEM, 10, negrito, COR_SUAVE);
+  const LADO_LOGO = 64;
+  let xTexto = MARGEM;
+  for (const bytes of await lerLogos()) {
+    try {
+      const img = await doc.embedPng(bytes);
+      const escala = Math.min(LADO_LOGO / img.width, LADO_LOGO / img.height);
+      const w = img.width * escala;
+      const h = img.height * escala;
+      pagina.drawImage(img, { x: xTexto, y: ALTURA - MARGEM - h + 6, width: w, height: h });
+      xTexto += w + 10;
+    } catch {
+      // logo ilegível: o PDF sai sem ela
+    }
+  }
+  if (xTexto > MARGEM) xTexto += 4;
+  const escreverCab = (texto: string, tamanho: number, font: PDFFont = fonte, cor = COR_TEXTO) =>
+    pagina.drawText(textoPdf(texto), { x: xTexto, y, size: tamanho, font, color: cor });
+  escreverCab("Acampamento São Padre Pio", 10, negrito, COR_SUAVE);
   y -= 22;
-  escrever(`Ficha de inscrição nº ${numeroFicha(f.numero)}`, MARGEM, 18, negrito);
+  escreverCab(`Ficha de inscrição nº ${numeroFicha(f.numero)}`, 18, negrito);
   y -= 18;
-  escrever(f.missaoNome, MARGEM, 11);
+  escreverCab(f.missaoNome, 11);
   y -= 15;
-  escrever(`Núcleo: ${vazio(f.nucleo)}`, MARGEM, 10, fonte, COR_SUAVE);
+  escreverCab(`Núcleo: ${vazio(f.nucleo)}`, 10, fonte, COR_SUAVE);
   y -= 13;
-  escrever(`Ficha online enviada em ${dataHora(f.enviadaEm)}`, MARGEM, 9, fonte, COR_SUAVE);
+  escreverCab(`Ficha online enviada em ${dataHora(f.enviadaEm)}`, 9, fonte, COR_SUAVE);
   if (f.confirmadaEm) {
     y -= 12;
-    escrever(`Conferida em ${dataHora(f.confirmadaEm)}${f.confirmadaPor ? ` por ${f.confirmadaPor}` : ""}`, MARGEM, 9, fonte, COR_SUAVE);
+    escreverCab(`Conferida em ${dataHora(f.confirmadaEm)}${f.confirmadaPor ? ` por ${f.confirmadaPor}` : ""}`, 9, fonte, COR_SUAVE);
   }
   if (f.selfie) {
     try {

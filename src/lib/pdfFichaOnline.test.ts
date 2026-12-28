@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PDFDocument } from "pdf-lib";
+import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
 import { gerarPdfFichaOnline, quebrarLinhas, textoPdf } from "./pdfFichaOnline";
 import { validarFichaOnline } from "./fichaOnlineRegras";
 
@@ -35,4 +35,17 @@ test("gerarPdfFichaOnline: PDF válido, quebra páginas com texto longo e não c
   const doc = await PDFDocument.load(pdf);
   assert.ok(doc.getPageCount() >= 2, `páginas: ${doc.getPageCount()}`);
   assert.match(doc.getTitle() ?? "", /063 - Maria da Conceição Souza/);
+});
+
+test("gerarPdfFichaOnline: põe a logo do acampamento no cabeçalho", async () => {
+  const v = validarFichaOnline((k) => BASE[k] ?? "", new Date(Date.UTC(2026, 11, 11)));
+  if (!v.ok) return assert.fail("dados");
+  const pdf = await gerarPdfFichaOnline({
+    numero: 1, missaoNome: "Sênior", nucleo: null, dados: v.dados, selfie: null,
+    enviadaEm: null, aceiteEm: null, ipEnvio: null, confirmadaEm: null, confirmadaPor: null,
+  });
+  const doc = await PDFDocument.load(pdf);
+  const recursos = doc.getPage(0).node.Resources();
+  const imagens = recursos?.lookup(PDFName.of("XObject"), PDFDict);
+  assert.ok(imagens && imagens.keys().length >= 1, "a primeira página tem a imagem da logo");
 });
