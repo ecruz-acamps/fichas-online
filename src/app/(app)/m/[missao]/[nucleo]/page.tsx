@@ -36,9 +36,14 @@ export default async function FichasDoNucleo({ params }: Props) {
           </p>
           <h1 className="page-title">{p.nucleo}</h1>
         </div>
-        <Link href={`${caminhoNucleo(p.missaoId, p.nucleo)}/cartoes`} className="btn-primary px-4 py-2 text-sm">
-          Cartões (imprimir ou WhatsApp)
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <a href={`/ficha/${missao.slug}/previa`} target="_blank" rel="noopener" className="btn-link text-sm">
+            Pré-visualizar a ficha
+          </a>
+          <Link href={`${caminhoNucleo(p.missaoId, p.nucleo)}/cartoes`} className="btn-primary px-4 py-2 text-sm">
+            Cartões (imprimir ou WhatsApp)
+          </Link>
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
         {cards.map(([rotulo, valor, cor]) => (

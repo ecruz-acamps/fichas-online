@@ -1,5 +1,7 @@
 // PDF da ficha online preenchida (A4, com a selfie): vai para o OneDrive como a ficha preenchida das fichas de papel
 // ("NNN - Nome.pdf" na pasta da missão › Fichas, com cópia na pasta da tribo) e pode ser baixado na conferência.
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { PDFDocument, PageSizes, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { idadeEm, numeroFicha, type DadosFichaOnline } from "./fichaOnlineRegras";
 import { telefone } from "./regras";
@@ -88,6 +90,12 @@ export function quebrarLinhas(texto: string, largura: number, medir: (s: string)
   return linhas;
 }
 
+// logos do cabeçalho (public/), como na ficha de papel: a do acampamento e o "Eu Fui". Sem o arquivo, sai sem ela.
+const lerLogo = (nome: string) =>
+  readFile(path.join(process.cwd(), "public", nome))
+    .then((b) => new Uint8Array(b))
+    .catch(() => null);
+
 const [LARGURA, ALTURA] = PageSizes.A4;
 const MARGEM = 42;
 const COR_TEXTO = rgb(0.12, 0.16, 0.24);
@@ -114,21 +122,42 @@ export async function gerarPdfFichaOnline(f: FichaOnlinePdf): Promise<Uint8Array
   const escrever = (texto: string, x: number, tamanho: number, font: PDFFont = fonte, cor = COR_TEXTO) =>
     pagina.drawText(textoPdf(texto), { x, y, size: tamanho, font, color: cor });
 
-  // cabeçalho
+  // cabeçalho: a logo do acampamento à esquerda, o texto ao lado, o "Eu Fui" e a selfie à direita
   const d = f.dados;
   const larguraSelfie = 96;
-  escrever("Acampamento São Padre Pio", MARGEM, 10, negrito, COR_SUAVE);
+  const [logo, euFui] = await Promise.all([lerLogo("logo.png"), lerLogo("eu-fui.png")]);
+  // desenha a imagem com o canto de cima em (x, topo do cabeçalho), cabendo em larg x alt; devolve a largura usada
+  const desenharLogo = async (bytes: Uint8Array | null, x: (w: number) => number, larg: number, alt: number) => {
+    if (!bytes) return 0;
+    try {
+      const img = await doc.embedPng(bytes);
+      const escala = Math.min(larg / img.width, alt / img.height);
+      const w = img.width * escala;
+      const h = img.height * escala;
+      pagina.drawImage(img, { x: x(w), y: ALTURA - MARGEM - h + 6, width: w, height: h });
+      return w;
+    } catch {
+      return 0; // logo ilegível: o PDF sai sem ela
+    }
+  };
+  const wLogo = await desenharLogo(logo, () => MARGEM, 64, 64);
+  // "Eu Fui" à esquerda da selfie, no alto (o título termina antes dele)
+  await desenharLogo(euFui, (w) => LARGURA - MARGEM - larguraSelfie - 10 - w, 80, 44);
+  const xTexto = wLogo ? MARGEM + wLogo + 14 : MARGEM;
+  const escreverCab = (texto: string, tamanho: number, font: PDFFont = fonte, cor = COR_TEXTO) =>
+    pagina.drawText(textoPdf(texto), { x: xTexto, y, size: tamanho, font, color: cor });
+  escreverCab("Acampamento São Padre Pio", 10, negrito, COR_SUAVE);
   y -= 22;
-  escrever(`Ficha de inscrição nº ${numeroFicha(f.numero)}`, MARGEM, 18, negrito);
+  escreverCab(`Ficha de inscrição nº ${numeroFicha(f.numero)}`, 18, negrito);
   y -= 18;
-  escrever(f.missaoNome, MARGEM, 11);
+  escreverCab(f.missaoNome, 11);
   y -= 15;
-  escrever(`Núcleo: ${vazio(f.nucleo)}`, MARGEM, 10, fonte, COR_SUAVE);
+  escreverCab(`Núcleo: ${vazio(f.nucleo)}`, 10, fonte, COR_SUAVE);
   y -= 13;
-  escrever(`Ficha online enviada em ${dataHora(f.enviadaEm)}`, MARGEM, 9, fonte, COR_SUAVE);
+  escreverCab(`Ficha online enviada em ${dataHora(f.enviadaEm)}`, 9, fonte, COR_SUAVE);
   if (f.confirmadaEm) {
     y -= 12;
-    escrever(`Conferida em ${dataHora(f.confirmadaEm)}${f.confirmadaPor ? ` por ${f.confirmadaPor}` : ""}`, MARGEM, 9, fonte, COR_SUAVE);
+    escreverCab(`Conferida em ${dataHora(f.confirmadaEm)}${f.confirmadaPor ? ` por ${f.confirmadaPor}` : ""}`, 9, fonte, COR_SUAVE);
   }
   if (f.selfie) {
     try {
