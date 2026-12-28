@@ -71,13 +71,18 @@ export default function FichaOnlineForm({
   pix,
   orientacoes,
   linkOrientacoes,
+  previa = false,
 }: {
   missao: Missao;
   pix: PixDaFicha | null;
   orientacoes: DadosOrientacoes;
   linkOrientacoes: string;
+  // pré-visualização (/ficha/<slug>/previa, com login): a ficha em branco, sem nº nem contra-senha; nada é enviado
+  previa?: boolean;
 }) {
-  const [acesso, setAcesso] = useState<Acesso | null>(null);
+  const [acesso, setAcesso] = useState<Acesso | null>(
+    previa ? { ok: true, numero: 0, contraSenha: "", status: "DISPONIVEL", dados: null, motivoDevolucao: null, temSelfie: false } : null,
+  );
   const [erroAcesso, setErroAcesso] = useState("");
   const [erro, setErro] = useState("");
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -113,7 +118,7 @@ export default function FichaOnlineForm({
 
   // link pessoal (…/ficha/sen-25#012-ABCD2345, mandado pelo núcleo no WhatsApp): abre a ficha sem digitar nada
   useEffect(() => {
-    const l = lerLinkPessoal(window.location.hash);
+    const l = previa ? null : lerLinkPessoal(window.location.hash);
     if (!l) return;
     const fd = new FormData();
     fd.set("missaoId", String(missao.id));
@@ -142,6 +147,11 @@ export default function FichaOnlineForm({
             Abrir estas orientações para salvar ou imprimir
           </a>
         </div>
+        {previa && (
+          <button type="button" className="btn-primary px-4 py-2 text-sm" onClick={() => setEnviada(null)}>
+            Voltar ao formulário (pré-visualização)
+          </button>
+        )}
       </div>
     );
   }
@@ -261,6 +271,12 @@ export default function FichaOnlineForm({
       onSubmit={(e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
+        if (previa) {
+          // mostra a tela de ficha enviada (Pix e orientações) sem mandar nada
+          setEnviada(String(fd.get("nome") ?? "").trim() || "Nome da pessoa");
+          window.scrollTo({ top: 0 });
+          return;
+        }
         if (selfie) fd.set("selfie", selfie, "selfie.jpg");
         setErro("");
         start(async () => {
@@ -281,7 +297,7 @@ export default function FichaOnlineForm({
 
       <div className="card flex items-center justify-between p-4">
         <span className="text-sm text-[var(--ink-soft)]">Ficha de inscrição</span>
-        <span className="font-[var(--font-plex-mono)] text-lg font-semibold text-[var(--ink)]">Nº {numeroFicha(acesso.numero)}</span>
+        <span className="font-[var(--font-plex-mono)] text-lg font-semibold text-[var(--ink)]">Nº {previa ? "___" : numeroFicha(acesso.numero)}</span>
       </div>
       {acesso.motivoDevolucao && (
         <div role="alert" className="rounded border border-[var(--amber)]/50 bg-[var(--amber-soft)] p-3 text-sm text-[var(--ink)]">
@@ -530,7 +546,7 @@ export default function FichaOnlineForm({
         </p>
       )}
       <button disabled={pending} className="btn-primary w-full py-3 text-base">
-        {pending ? "Enviando…" : "Enviar ficha"}
+        {pending ? "Enviando…" : previa ? "Enviar ficha (pré-visualização: só mostra a tela final)" : "Enviar ficha"}
       </button>
     </form>
   );

@@ -52,7 +52,10 @@ export default async function Missoes() {
                 </div>
               </div>
               <p className="text-sm">
-                Ficha pública: <span className="break-all font-mono text-xs">{link}</span>
+                Ficha pública: <span className="break-all font-mono text-xs">{link}</span>{" "}
+                <a href={`/ficha/${m.slug}/previa`} target="_blank" rel="noopener" className="btn-link whitespace-nowrap">
+                  Pré-visualizar a ficha
+                </a>
               </p>
               <OrientacoesMissao missaoId={m.id} saida={m.saida} encerramento={m.encerramento} telefone={m.telefoneUrgente} link={`${link}/orientacoes`} />
               <div className="flex flex-wrap items-center gap-3 text-sm">
