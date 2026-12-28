@@ -90,12 +90,11 @@ export function quebrarLinhas(texto: string, largura: number, medir: (s: string)
   return linhas;
 }
 
-// logos do cabeçalho (public/): a do acampamento e a da Arquidiocese de Florianópolis. Sem o arquivo, sai sem ela.
-export const LOGOS_PDF = ["logo.png", "arquidiocese.png"];
-async function lerLogos(): Promise<Uint8Array[]> {
-  const lidas = await Promise.all(LOGOS_PDF.map((n) => readFile(path.join(process.cwd(), "public", n)).catch(() => null)));
-  return lidas.flatMap((b) => (b ? [new Uint8Array(b)] : []));
-}
+// logos do cabeçalho (public/), como na ficha de papel: a do acampamento e o "Eu Fui". Sem o arquivo, sai sem ela.
+const lerLogo = (nome: string) =>
+  readFile(path.join(process.cwd(), "public", nome))
+    .then((b) => new Uint8Array(b))
+    .catch(() => null);
 
 const [LARGURA, ALTURA] = PageSizes.A4;
 const MARGEM = 42;
@@ -123,24 +122,28 @@ export async function gerarPdfFichaOnline(f: FichaOnlinePdf): Promise<Uint8Array
   const escrever = (texto: string, x: number, tamanho: number, font: PDFFont = fonte, cor = COR_TEXTO) =>
     pagina.drawText(textoPdf(texto), { x, y, size: tamanho, font, color: cor });
 
-  // cabeçalho: as logos à esquerda, o texto ao lado, a selfie à direita
+  // cabeçalho: a logo do acampamento à esquerda, o texto ao lado, o "Eu Fui" e a selfie à direita
   const d = f.dados;
   const larguraSelfie = 96;
-  const LADO_LOGO = 64;
-  let xTexto = MARGEM;
-  for (const bytes of await lerLogos()) {
+  const [logo, euFui] = await Promise.all([lerLogo("logo.png"), lerLogo("eu-fui.png")]);
+  // desenha a imagem com o canto de cima em (x, topo do cabeçalho), cabendo em larg x alt; devolve a largura usada
+  const desenharLogo = async (bytes: Uint8Array | null, x: (w: number) => number, larg: number, alt: number) => {
+    if (!bytes) return 0;
     try {
       const img = await doc.embedPng(bytes);
-      const escala = Math.min(LADO_LOGO / img.width, LADO_LOGO / img.height);
+      const escala = Math.min(larg / img.width, alt / img.height);
       const w = img.width * escala;
       const h = img.height * escala;
-      pagina.drawImage(img, { x: xTexto, y: ALTURA - MARGEM - h + 6, width: w, height: h });
-      xTexto += w + 10;
+      pagina.drawImage(img, { x: x(w), y: ALTURA - MARGEM - h + 6, width: w, height: h });
+      return w;
     } catch {
-      // logo ilegível: o PDF sai sem ela
+      return 0; // logo ilegível: o PDF sai sem ela
     }
-  }
-  if (xTexto > MARGEM) xTexto += 4;
+  };
+  const wLogo = await desenharLogo(logo, () => MARGEM, 64, 64);
+  // "Eu Fui" à esquerda da selfie, no alto (o título termina antes dele)
+  await desenharLogo(euFui, (w) => LARGURA - MARGEM - larguraSelfie - 10 - w, 80, 44);
+  const xTexto = wLogo ? MARGEM + wLogo + 14 : MARGEM;
   const escreverCab = (texto: string, tamanho: number, font: PDFFont = fonte, cor = COR_TEXTO) =>
     pagina.drawText(textoPdf(texto), { x: xTexto, y, size: tamanho, font, color: cor });
   escreverCab("Acampamento São Padre Pio", 10, negrito, COR_SUAVE);

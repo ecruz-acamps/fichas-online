@@ -37,7 +37,7 @@ test("gerarPdfFichaOnline: PDF válido, quebra páginas com texto longo e não c
   assert.match(doc.getTitle() ?? "", /063 - Maria da Conceição Souza/);
 });
 
-test("gerarPdfFichaOnline: põe a logo do acampamento no cabeçalho", async () => {
+test("gerarPdfFichaOnline: põe a logo do acampamento e o Eu Fui no cabeçalho", async () => {
   const v = validarFichaOnline((k) => BASE[k] ?? "", new Date(Date.UTC(2026, 11, 11)));
   if (!v.ok) return assert.fail("dados");
   const pdf = await gerarPdfFichaOnline({
@@ -47,5 +47,5 @@ test("gerarPdfFichaOnline: põe a logo do acampamento no cabeçalho", async () =
   const doc = await PDFDocument.load(pdf);
   const recursos = doc.getPage(0).node.Resources();
   const imagens = recursos?.lookup(PDFName.of("XObject"), PDFDict);
-  assert.ok(imagens && imagens.keys().length >= 1, "a primeira página tem a imagem da logo");
+  assert.equal(imagens?.keys().length, 2, "a primeira página tem as duas logos");
 });
