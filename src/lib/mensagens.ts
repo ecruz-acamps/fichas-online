@@ -15,6 +15,7 @@ export const CAMPOS: Record<string, string> = {
   nucleo: "núcleo da ficha",
   motivo: "o que corrigir (escrito na devolução)",
   link: "endereço (da ficha online, ou da conferência nas mensagens aos coordenadores)",
+  orientacoes: "endereço das orientações: o que levar, a saída e o encerramento",
 };
 
 export const MENSAGENS: Record<TipoMensagem, { titulo: string; quando: string; para: string; campos: string[]; padrao: string }> = {
@@ -40,7 +41,7 @@ export const MENSAGENS: Record<TipoMensagem, { titulo: string; quando: string; p
     titulo: "Ficha aprovada",
     quando: "Quando o núcleo aprova a ficha (automática, ou pelo botão do WhatsApp).",
     para: "a pessoa",
-    campos: ["primeiro_nome", "nome", "missao"],
+    campos: ["primeiro_nome", "nome", "missao", "orientacoes"],
     padrao: [
       "Paz e bem, {primeiro_nome}! 🙏",
       "",
@@ -48,6 +49,8 @@ export const MENSAGENS: Record<TipoMensagem, { titulo: string; quando: string; p
       "Com muita alegria, confirmamos a sua inscrição no *{missao}*! Sua ficha foi recebida e conferida pelo seu núcleo.",
       "",
       "“Aquele que começou em você a boa obra há de levá-la à perfeição” (Fl 1,6). Desde já estamos rezando por você e preparando tudo com muito carinho para este encontro com Deus.",
+      "",
+      "O que levar, a saída e o encerramento estão aqui: {orientacoes}",
       "",
       "Como dizia São Padre Pio: *“Reze, espere e não se preocupe.”*",
       "",
@@ -153,6 +156,7 @@ export const EXEMPLO: Record<string, string> = {
   nucleo: "PONTE",
   motivo: "Falta o telefone de um responsável.",
   link: "https://nucleos.movimentocampista.com.br/ficha/sen-25",
+  orientacoes: "https://nucleos.movimentocampista.com.br/ficha/sen-25/orientacoes",
 };
 
 export function exemploPara(tipo: TipoMensagem): Record<string, string> {

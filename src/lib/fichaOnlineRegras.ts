@@ -230,8 +230,9 @@ export function validarFichaOnline(
 }
 
 // ---------- mensagens do WhatsApp para a pessoa (texto editável em Sistema › Mensagens) ----------
-export function mensagemConfirmacao(nome: string, missaoNome: string, modelo?: string): string {
-  return aplicarModelo(modelo || MENSAGENS.confirmacao.padrao, { nome, primeiro_nome: primeiroNome(nome), missao: missaoNome });
+// orientacoes: endereço de "Prepare sua bagagem" (/ficha/<slug>/orientacoes)
+export function mensagemConfirmacao(nome: string, missaoNome: string, modelo?: string, orientacoes = ""): string {
+  return aplicarModelo(modelo || MENSAGENS.confirmacao.padrao, { nome, primeiro_nome: primeiroNome(nome), missao: missaoNome, orientacoes });
 }
 
 // cartão mandado pelo WhatsApp, no lugar do impresso: nº, contra-senha e o endereço da ficha

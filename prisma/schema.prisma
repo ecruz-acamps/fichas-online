@@ -67,6 +67,10 @@ model Missao {
   pixChave          String?
   contatoFinanceiro String?
   fichaAberta       Boolean   @default(false)
+  // "Prepare sua bagagem" (a última folha da ficha de papel): preenchidos aqui pelo administrador, em Missões
+  saida             String? // data, hora e local da saída
+  encerramento      String? // data, hora e local do encerramento
+  telefoneUrgente   String? // contato para dúvidas e urgências durante o acampamento
   atualizadaEm      DateTime  @updatedAt
   // última sincronização dos números com o Quadrante (src/lib/envio.ts) e a falha, se houve
   sincronizadaEm    DateTime?
@@ -118,9 +122,9 @@ model Ficha {
   pagamentoConferidoPor String?
   // pagamento no Quadrante (src/lib/envio.ts): o que já foi mandado ("<id do comprovante>|<conferido>"), a última falha,
   // e se lá a ficha está "OK - PAGO" (a secretaria conferiu, ou o núcleo por aqui)
-  pagamentoEnviado String?
-  pagamentoErro    String?
-  pagoNoQuadrante  Boolean   @default(false)
+  pagamentoEnviado      String?
+  pagamentoErro         String?
+  pagoNoQuadrante       Boolean   @default(false)
 
   missao       Missao        @relation(fields: [missaoId], references: [id])
   selfie       FichaSelfie?

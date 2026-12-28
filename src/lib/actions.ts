@@ -376,3 +376,19 @@ export async function migrarMissaoAction(missaoId: number, nucleoSemNucleo: stri
   revalidatePath("/", "layout");
   return "erro" in r ? { erro: r.erro } : { ok: r.ok };
 }
+
+// ---------- administrador: "Prepare sua bagagem" da missão (saída, encerramento, telefone) ----------
+export async function salvarOrientacoesAction(missaoId: number, dados: { saida: string; encerramento: string; telefone: string }): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const m = await db.missao.findUnique({ where: { id: Number(missaoId) || 0 }, select: { id: true, slug: true } });
+  if (!m) return { erro: "Missão não encontrada." };
+  const limpo = (s: string, max: number) => String(s ?? "").trim().replace(/\r/g, "").slice(0, max) || null;
+  await db.missao.update({
+    where: { id: m.id },
+    data: { saida: limpo(dados.saida, 400), encerramento: limpo(dados.encerramento, 400), telefoneUrgente: limpo(dados.telefone, 80) },
+  });
+  await registrar(admin, "orientacoes", { missaoId: m.id });
+  revalidatePath("/missoes");
+  revalidatePath(`/ficha/${m.slug}`, "layout");
+  return { ok: "Orientações salvas." };
+}

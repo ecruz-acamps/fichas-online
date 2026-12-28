@@ -133,7 +133,7 @@ export async function avisarFichaPorWhatsapp(
     const modelos = await lerModelos();
     const texto =
       tipo === "aprovada"
-        ? mensagemConfirmacao(d.nome, f.missao.nome, modelos.confirmacao)
+        ? mensagemConfirmacao(d.nome, f.missao.nome, modelos.confirmacao, `${await linkFicha(f.missao.slug)}/orientacoes`)
         : mensagemDevolucao(d.nome, f.missao.nome, f.motivoDevolucao ?? "", await linkFicha(f.missao.slug), modelos.devolucao);
     const r = await enviarTextoWhatsapp(numero, texto, config);
     if (r.ok) {
