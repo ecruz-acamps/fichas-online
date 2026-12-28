@@ -71,7 +71,8 @@ test("mensagem de confirmação se identifica e usa o primeiro nome", () => {
   const m = mensagemConfirmacao("Maria da Silva", "25º Acampamento Sênior");
   assert.match(m, /^Paz e bem, Maria!/);
   assert.match(m, /Acampamento São Padre Pio/);
-  assert.match(m, /confirmamos a sua inscrição no \*25º Acampamento Sênior\*/);
+  assert.match(m, /confirmamos a sua inscrição no \*25º Acampamento Sênior\*/);  const comLink = mensagemConfirmacao("Maria da Silva", "25º Sênior", undefined, "https://x/ficha/sen-25/orientacoes");
+  assert.match(comLink, /O que levar, a saída e o encerramento estão aqui: https:\/\/x\/ficha\/sen-25\/orientacoes/);
 });
 
 test("CEP é opcional; quando vem, precisa ter 8 números", () => {

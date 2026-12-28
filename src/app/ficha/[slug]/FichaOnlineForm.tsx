@@ -1,6 +1,7 @@
 "use client";
 
 import PagamentoPix from "./PagamentoPix";
+import Orientacoes, { type DadosOrientacoes } from "./Orientacoes";
 import type { PixDaFicha } from "@/lib/pagamento";
 import { useRef, useState, useTransition } from "react";
 import { buscarCepFichaOnline, entrarFichaOnline, enviarFichaOnline, type AcessoFicha } from "@/lib/actionsFicha";
@@ -65,7 +66,17 @@ function Secao({ titulo, children }: { titulo: string; children: React.ReactNode
   );
 }
 
-export default function FichaOnlineForm({ missao, pix }: { missao: Missao; pix: PixDaFicha | null }) {
+export default function FichaOnlineForm({
+  missao,
+  pix,
+  orientacoes,
+  linkOrientacoes,
+}: {
+  missao: Missao;
+  pix: PixDaFicha | null;
+  orientacoes: DadosOrientacoes;
+  linkOrientacoes: string;
+}) {
   const [acesso, setAcesso] = useState<Acesso | null>(null);
   const [erroAcesso, setErroAcesso] = useState("");
   const [erro, setErro] = useState("");
@@ -92,6 +103,12 @@ export default function FichaOnlineForm({ missao, pix }: { missao: Missao; pix: 
           inscrição pelo WhatsApp. Enquanto isso, dá para entrar de novo com o mesmo número e contra-senha para corrigir algo.
         </p>
         {pix && <PagamentoPix pix={pix} valor={missao.valor} contato={missao.contato} numero={acesso?.numero} missao={missao.nome} />}
+        <div className="border-t border-[var(--line)] pt-4">
+          <Orientacoes d={orientacoes} />
+          <a href={linkOrientacoes} target="_blank" rel="noopener" className="btn-link mt-3 inline-block text-sm">
+            Abrir estas orientações para salvar ou imprimir
+          </a>
+        </div>
       </div>
     );
   }
@@ -355,14 +372,48 @@ export default function FichaOnlineForm({ missao, pix }: { missao: Missao; pix: 
         {txt("quemConvidou", "Quem lhe convidou para fazer o acampamento?")}
         {area("motivo", "O que o levou a querer participar deste acampamento? *", 3)}
         <Campo rotulo="Tamanho da camiseta *" erro={erros.camiseta}>
-          <select name="camiseta" defaultValue={v.camiseta ?? ""} className="input mt-1">
-            <option value="">Escolha</option>
-            {CAMISETAS.filter((c) => MEDIDAS[c]).map((c) => (
-              <option key={c} value={c}>
-                {c} ({MEDIDAS[c]})
-              </option>
-            ))}
-          </select>
+          {/* o mesmo desenho da ficha de papel: onde se mede a altura e a largura */}
+          <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-start" data-camiseta>
+            {/* eslint-disable-next-line @next/next/no-img-element -- imagem fixa pequena, da ficha de papel */}
+            <img
+              src="/camiseta-medidas.png"
+              alt="Camiseta: a altura é medida do ombro até a barra; a largura, de um lado ao outro"
+              width={136}
+              height={162}
+              className="shrink-0 self-center rounded border border-[var(--line)] bg-white p-1"
+            />
+            <div className="w-full space-y-2">
+              <table className="w-full text-xs">
+                <thead className="text-left text-[var(--ink-soft)]/70">
+                  <tr>
+                    <th className="py-0.5 pr-2">Tamanho</th>
+                    <th className="py-0.5 pr-2">Altura</th>
+                    <th className="py-0.5">Largura</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {CAMISETAS.filter((c) => MEDIDAS[c]).map((c) => {
+                    const [a, l] = MEDIDAS[c].match(/\d+cm/g) ?? [];
+                    return (
+                      <tr key={c} className="border-t border-[var(--line)]">
+                        <td className="py-0.5 pr-2 font-semibold">{c}</td>
+                        <td className="py-0.5 pr-2">{a}</td>
+                        <td className="py-0.5">{l}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <select name="camiseta" defaultValue={v.camiseta ?? ""} className="input">
+                <option value="">Escolha o tamanho</option>
+                {CAMISETAS.filter((c) => MEDIDAS[c]).map((c) => (
+                  <option key={c} value={c}>
+                    {c} ({MEDIDAS[c]})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </Campo>
       </Secao>
 

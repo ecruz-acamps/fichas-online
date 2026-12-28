@@ -264,6 +264,7 @@ export const ACOES = {
   whatsapp_config: "Configurou o WhatsApp",
   mensagem_alterada: "Mudou o texto de uma mensagem",
   pix_config: "Mudou o Pix do pagamento",
+  orientacoes: "Mudou as orientações (saída, encerramento, telefone)",
   comprovantes_config: "Ligou ou desligou os comprovantes pelo WhatsApp",
   comprovante: "Comprovante recebido pelo WhatsApp",
   comprovante_ligado: "Colocou um comprovante na ficha",

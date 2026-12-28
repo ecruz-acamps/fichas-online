@@ -23,6 +23,8 @@ export default async function FichaOnlinePage({ params }: { params: Promise<{ sl
         {missao.fichaAberta ? (
           <FichaOnlineForm
             missao={{ id: missao.id, nome: missao.nome, tipo: missao.tipo, valor: missao.valor, pixChave: missao.pixChave, contato: missao.contatoFinanceiro }}
+            orientacoes={{ missao: missao.nome, saida: missao.saida, encerramento: missao.encerramento, telefone: missao.telefoneUrgente }}
+            linkOrientacoes={`/ficha/${missao.slug}/orientacoes`}
             pix={pix}
           />
         ) : (

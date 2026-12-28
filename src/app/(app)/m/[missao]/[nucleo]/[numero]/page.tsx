@@ -103,7 +103,7 @@ export default async function FichaCompleta({ params }: Props) {
         contraSenha={f.status === "APROVADA" ? null : formatarContraSenha(f.contraSenha)}
         nome={d?.nome ?? null}
         admin={conta.admin}
-        whatsappAprovada={d ? whatsapp(mensagemConfirmacao(d.nome, f.missao.nome, modelos.confirmacao)) : null}
+        whatsappAprovada={d ? whatsapp(mensagemConfirmacao(d.nome, f.missao.nome, modelos.confirmacao, `${link}/orientacoes`)) : null}
         textoDevolucao={d ? { nome: d.nome, missao: f.missao.nome, link, modelo: modelos.devolucao } : null}
         celular={f.celular}
         envio={f.envio}

@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { linkFicha } from "@/lib/link";
 import * as q from "@/lib/quadrante";
 import { dataHora, textoFaixas } from "@/lib/regras";
-import { AbrirFecharFicha, ExcluirNumero, FaixaForm, LiberarMissao, MigrarMissao, SincronizarMissao } from "./ControlesMissao";
+import { AbrirFecharFicha, ExcluirNumero, FaixaForm, LiberarMissao, MigrarMissao, OrientacoesMissao, SincronizarMissao } from "./ControlesMissao";
 
 // Administrador: libera a missão do Quadrante aqui, abre e fecha a ficha online e cria as faixas de fichas por núcleo.
 export default async function Missoes() {
@@ -54,6 +54,7 @@ export default async function Missoes() {
               <p className="text-sm">
                 Ficha pública: <span className="break-all font-mono text-xs">{link}</span>
               </p>
+              <OrientacoesMissao missaoId={m.id} saida={m.saida} encerramento={m.encerramento} telefone={m.telefoneUrgente} link={`${link}/orientacoes`} />
               <div className="flex flex-wrap items-center gap-3 text-sm">
                 {m.sincronizacaoErro ? (
                   <span className="text-[var(--signal)]">Quadrante: a última sincronização falhou ({m.sincronizacaoErro})</span>

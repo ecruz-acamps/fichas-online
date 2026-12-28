@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { abrirFichaAction, criarFaixaAction, excluirNumeroAction, liberarMissaoAction, migrarMissaoAction, sincronizarAction, type Estado } from "@/lib/actions";
+import { abrirFichaAction, criarFaixaAction, excluirNumeroAction, liberarMissaoAction, migrarMissaoAction, salvarOrientacoesAction, sincronizarAction, type Estado } from "@/lib/actions";
 import { semLimpar } from "../../semLimpar";
 
 function Mensagem({ e }: { e: Estado }) {
@@ -160,5 +160,66 @@ export function ExcluirNumero({ missaoId }: { missaoId: number }) {
       </button>
       <Mensagem e={e} />
     </div>
+  );
+}
+
+// "Prepare sua bagagem" (a última folha da ficha de papel): o que muda de um acampamento para outro
+export function OrientacoesMissao(p: { missaoId: number; saida: string | null; encerramento: string | null; telefone: string | null; link: string }) {
+  const [saida, setSaida] = useState(p.saida ?? "");
+  const [encerramento, setEncerramento] = useState(p.encerramento ?? "");
+  const [telefone, setTelefone] = useState(p.telefone ?? "");
+  const [e, setE] = useState<Estado>(null);
+  const [ocupado, iniciar] = useTransition();
+  // aberto de início só se ainda falta preencher; salvar não fecha (a tela é atualizada com os dados novos)
+  const [aberto] = useState(!p.saida);
+  return (
+    <details className="rounded border border-[var(--line)] p-3 text-sm" open={aberto}>
+      <summary className="cursor-pointer font-medium text-[var(--ink)]">Prepare sua bagagem: saída, encerramento e telefone</summary>
+      <form
+        className="mt-3 space-y-3"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          iniciar(async () => setE(await salvarOrientacoesAction(p.missaoId, { saida, encerramento, telefone })));
+        }}
+      >
+        <p className="text-[var(--ink-soft)]/80">
+          A pessoa vê estas orientações (o que levar, as regras, a saída e o encerramento) ao enviar a ficha e no link da mensagem de
+          confirmação:{" "}
+          <a href={p.link} target="_blank" rel="noopener" className="btn-link break-all">
+            {p.link}
+          </a>
+        </p>
+        <label className="block">
+          Saída
+          <textarea
+            value={saida}
+            onChange={(ev) => setSaida(ev.target.value)}
+            rows={2}
+            className="input mt-1"
+            placeholder="Dia 29/04/2026 (quarta-feira), às 07:30 da manhã, no Salão Paroquial da Igreja Matriz – Paróquia São Sebastião – Rua Manoel Moraes Teodoro, Centro de Anitápolis/SC"
+          />
+        </label>
+        <label className="block">
+          Encerramento
+          <textarea
+            value={encerramento}
+            onChange={(ev) => setEncerramento(ev.target.value)}
+            rows={2}
+            className="input mt-1"
+            placeholder="Dia 03/05/2026 (domingo), às 17:30, no Salão Paroquial da Igreja Matriz – Paróquia São Sebastião – Rua Manoel Moraes Teodoro, Centro de Anitápolis/SC"
+          />
+        </label>
+        <label className="block">
+          Telefone para dúvidas e urgências
+          <input value={telefone} onChange={(ev) => setTelefone(ev.target.value)} className="input mt-1" placeholder="(48) 99649-9175" />
+        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <button className="btn-primary px-4 py-2 text-sm" disabled={ocupado}>
+            Salvar
+          </button>
+          <Mensagem e={e} />
+        </div>
+      </form>
+    </details>
   );
 }
