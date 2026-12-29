@@ -48,16 +48,37 @@ export default async function Inicio() {
               </span>
             </div>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-              {conta.nucleos.map((n) => (
-                <li key={n}>
-                  <Link href={caminhoNucleo(m.id, n)} className="block rounded-lg border border-[var(--line)] px-3 py-2 hover:border-[var(--sky)] hover:bg-[var(--sky-soft)]">
-                    <span className="block">{n}</span>
-                    <span className="text-xs text-[var(--ink-soft)]/70">
-                      {conta_(m.id, n)} fichas · {conta_(m.id, n, "ENVIADA")} aguardando · {conta_(m.id, n, "APROVADA")} aprovadas
-                    </span>
-                  </Link>
-                </li>
-              ))}
+              {conta.nucleos.map((n) => {
+                // ficha esperando a aprovação do núcleo: o quadradinho fica vermelho
+                const aguardando = conta_(m.id, n, "ENVIADA");
+                return (
+                  <li key={n}>
+                    <Link
+                      href={caminhoNucleo(m.id, n)}
+                      data-aguardando={aguardando || undefined}
+                      className={`block rounded-lg border px-3 py-2 ${
+                        aguardando
+                          ? "border-[var(--signal)] bg-[var(--signal)]/10 hover:bg-[var(--signal)]/15"
+                          : "border-[var(--line)] hover:border-[var(--sky)] hover:bg-[var(--sky-soft)]"
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span>{n}</span>
+                        {aguardando > 0 && (
+                          <span className="rounded-full bg-[var(--signal)] px-2 py-0.5 text-xs font-semibold text-white">
+                            {aguardando} para aprovar
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-xs text-[var(--ink-soft)]/70">
+                        {conta_(m.id, n)} fichas ·{" "}
+                        <span className={aguardando ? "font-semibold text-[var(--signal)]" : ""}>{aguardando} aguardando</span> ·{" "}
+                        {conta_(m.id, n, "APROVADA")} aprovadas
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))}
