@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import FichaOnlineForm from "./FichaOnlineForm";
 import { pixDaFicha } from "@/lib/pagamento";
+import { periodoMissao } from "@/lib/fichaOnlineRegras";
 import Cabecalho from "./Cabecalho";
 
 export const metadata = { title: "Ficha de inscrição", robots: { index: false, follow: false } };
@@ -16,7 +17,7 @@ export default async function FichaOnlinePage({ params }: { params: Promise<{ sl
   return (
     <main className="min-h-screen bg-[var(--ink)] p-4 md:p-10">
       <div className="mx-auto max-w-2xl">
-        <Cabecalho titulo={missao.nome} subtitulo="Ficha de inscrição" />
+        <Cabecalho titulo={missao.nome} periodo={periodoMissao(missao.dataInicio, missao.dataFim)} subtitulo="Ficha de inscrição" />
         {missao.fichaAberta ? (
           <FichaOnlineForm
             missao={{ id: missao.id, nome: missao.nome, tipo: missao.tipo, valor: missao.valor, pixChave: missao.pixChave, contato: missao.contatoFinanceiro }}

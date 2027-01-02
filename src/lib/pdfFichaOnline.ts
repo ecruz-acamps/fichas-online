@@ -9,6 +9,7 @@ import { telefone } from "./regras";
 export type FichaOnlinePdf = {
   numero: number;
   missaoNome: string;
+  periodo?: string | null; // "29 de abril a 03 de maio de 2026" (periodoMissao)
   nucleo: string | null;
   dados: DadosFichaOnline;
   selfie: Uint8Array | null; // JPEG
@@ -151,6 +152,10 @@ export async function gerarPdfFichaOnline(f: FichaOnlinePdf): Promise<Uint8Array
   escreverCab(`Ficha de inscrição nº ${numeroFicha(f.numero)}`, 18, negrito);
   y -= 18;
   escreverCab(f.missaoNome, 11);
+  if (f.periodo) {
+    y -= 14;
+    escreverCab(f.periodo, 10);
+  }
   y -= 15;
   escreverCab(`Núcleo: ${vazio(f.nucleo)}`, 10, fonte, COR_SUAVE);
   y -= 13;

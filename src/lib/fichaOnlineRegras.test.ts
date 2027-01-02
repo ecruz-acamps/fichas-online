@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   formatarContraSenha, gerarContraSenha, idadeEm, intervaloValido, mensagemCartao, mensagemConfirmacao,
-  normalizarContraSenha, validarFichaOnline, FICHA_ONLINE_LIBERADA, linkPessoal, lerLinkPessoal,
+  normalizarContraSenha, validarFichaOnline, FICHA_ONLINE_LIBERADA, linkPessoal, lerLinkPessoal, periodoMissao,
 } from "./fichaOnlineRegras";
 
 const HOJE = new Date(Date.UTC(2026, 11, 11));
@@ -106,4 +106,14 @@ test("link pessoal: nº e contra-senha depois do #, e lido de volta", () => {
   assert.deepEqual(lerLinkPessoal(new URL(l).hash), { numero: 7, contraSenha: "ABCDEF23" });
   assert.deepEqual(lerLinkPessoal("#12-abcd-ef23"), { numero: 12, contraSenha: "ABCDEF23" });
   for (const ruim of ["", "#", "#007", "#007-ABC", "#0-ABCDEF23", "#x-ABCDEF23", "#%E0%A4%A", "#007-ABCDEF234"]) assert.equal(lerLinkPessoal(ruim), null, ruim);
+});
+
+test("período da missão como na ficha de papel", () => {
+  assert.equal(periodoMissao("2026-04-29", "2026-05-03"), "29 de abril a 03 de maio de 2026");
+  assert.equal(periodoMissao("2027-02-10", "2027-02-14"), "10 a 14 de fevereiro de 2027");
+  assert.equal(periodoMissao("2026-12-30", "2027-01-03"), "30 de dezembro de 2026 a 03 de janeiro de 2027");
+  assert.equal(periodoMissao("2026-04-29", null), "29 de abril de 2026");
+  assert.equal(periodoMissao("2026-04-29", "2026-04-29"), "29 de abril de 2026");
+  assert.equal(periodoMissao(null, undefined), null);
+  assert.equal(periodoMissao("29/04/2026", "2026-13-01"), null);
 });

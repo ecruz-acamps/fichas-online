@@ -271,3 +271,25 @@ export const FICHA_ONLINE_LIBERADA = {
   motivoDevolucao: null, aprovadaEm: null, aprovadaPor: null, envio: null, envioErro: null, envioTentativas: 0, enviadaQuadranteEm: null,
   pagamentoConferidoEm: null, pagamentoConferidoPor: null, pagamentoEnviado: null, pagamentoErro: null, pagoNoQuadrante: false,
 } as const;
+
+// período da missão como na ficha de papel ("29 de abril a 03 de maio de 2026"), a partir das datas do Quadrante
+// (AAAA-MM-DD). Sem datas válidas: null.
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+export function periodoMissao(inicio: string | null | undefined, fim: string | null | undefined): string | null {
+  const ler = (s: string | null | undefined) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s ?? "");
+    if (!m || Number(m[2]) < 1 || Number(m[2]) > 12 || Number(m[3]) < 1 || Number(m[3]) > 31) return null;
+    return { ano: m[1], mes: MESES[Number(m[2]) - 1], dia: m[3] };
+  };
+  const a = ler(inicio);
+  const b = ler(fim);
+  if (!a && !b) return null;
+  if (!a || !b) {
+    const d = (a ?? b)!;
+    return `${d.dia} de ${d.mes} de ${d.ano}`;
+  }
+  if (a.ano !== b.ano) return `${a.dia} de ${a.mes} de ${a.ano} a ${b.dia} de ${b.mes} de ${b.ano}`;
+  if (a.mes !== b.mes) return `${a.dia} de ${a.mes} a ${b.dia} de ${b.mes} de ${b.ano}`;
+  if (a.dia !== b.dia) return `${a.dia} a ${b.dia} de ${b.mes} de ${b.ano}`;
+  return `${a.dia} de ${a.mes} de ${a.ano}`;
+}

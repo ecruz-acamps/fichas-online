@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { exigirConta } from "@/lib/auth";
 import { pixDaFicha } from "@/lib/pagamento";
 import FichaOnlineForm from "../FichaOnlineForm";
+import { periodoMissao } from "@/lib/fichaOnlineRegras";
 import Cabecalho from "../Cabecalho";
 
 export const metadata = { title: "Pré-visualização da ficha", robots: { index: false, follow: false } };
@@ -21,7 +22,7 @@ export default async function PreviaFichaPage({ params }: { params: Promise<{ sl
         <p role="status" className="mb-4 rounded border border-[var(--amber)]/50 bg-[var(--amber-soft)] p-3 text-center text-sm text-[var(--ink)]">
           <strong>Pré-visualização.</strong> É assim que a pessoa vê a ficha. Nada do que for preenchido aqui é salvo.
         </p>
-        <Cabecalho titulo={missao.nome} subtitulo="Ficha de inscrição" />
+        <Cabecalho titulo={missao.nome} periodo={periodoMissao(missao.dataInicio, missao.dataFim)} subtitulo="Ficha de inscrição" />
         <FichaOnlineForm
           previa
           missao={{ id: missao.id, nome: missao.nome, tipo: missao.tipo, valor: missao.valor, pixChave: missao.pixChave, contato: missao.contatoFinanceiro }}
