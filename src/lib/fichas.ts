@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { db } from "./db";
-import { FICHA_ONLINE_LIBERADA, gerarContraSenha, normalizarContraSenha, numeroFicha, TAMANHO_CONTRA_SENHA, type DadosFichaOnline } from "./fichaOnlineRegras";
+import { FICHA_ONLINE_LIBERADA, gerarContraSenha, normalizarContraSenha, numeroFicha, periodoMissao, TAMANHO_CONTRA_SENHA, type DadosFichaOnline } from "./fichaOnlineRegras";
 import { gerarPdfFichaOnline } from "./pdfFichaOnline";
 
 type Db = Pick<PrismaClient, "ficha" | "fichaSelfie" | "comprovante" | "comprovanteContexto">;
@@ -65,12 +65,13 @@ export async function liberarNumero(tx: Db, missaoId: number, numero: number) {
 }
 
 export async function pdfDaFicha(id: number): Promise<{ pdf: Uint8Array; nome: string } | null> {
-  const f = await db.ficha.findUnique({ where: { id }, include: { missao: { select: { nome: true } }, selfie: { select: { dados: true } } } });
+  const f = await db.ficha.findUnique({ where: { id }, include: { missao: { select: { nome: true, dataInicio: true, dataFim: true } }, selfie: { select: { dados: true } } } });
   const dados = f ? lerDados(f.dados) : null;
   if (!f || !dados) return null;
   const pdf = await gerarPdfFichaOnline({
     numero: f.numero,
     missaoNome: f.missao.nome,
+    periodo: periodoMissao(f.missao.dataInicio, f.missao.dataFim),
     nucleo: f.nucleo,
     dados,
     selfie: f.selfie?.dados ?? null,
